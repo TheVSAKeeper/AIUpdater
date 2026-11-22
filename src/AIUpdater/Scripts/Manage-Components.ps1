@@ -14,6 +14,7 @@ function Get-StageDefinitions
         'Antigravity Desktop' = @{ Vendor = 'Google'; Kind = 'WingetDesktop'; PackageId = 'Google.Antigravity'; Source = 'winget'; CanManage = $true }
         'Antigravity CLI' = @{ Vendor = 'Google'; Kind = 'AgyCli'; Tool = 'agy'; Path = (Join-Path $env:LOCALAPPDATA 'agy\bin\agy.exe'); Url = 'https://antigravity.google/cli/install.ps1'; CanManage = $true }
         'DSH' = @{ Vendor = 'DeepSeek'; Kind = 'NpmGlobal'; Tool = 'dsh'; NpmPackage = '@deepseek-ai/dsh'; DisplayName = 'DSH'; Channel = 'latest'; CanManage = $true }
+        'OpenCode CLI' = @{ Vendor = 'OpenCode'; Kind = 'OpenCodeCli'; Tool = 'opencode'; NpmPackage = '@opencode/cli'; LegacyNpmPackage = 'opencode-ai'; CanManage = $true }
         'Windows Terminal' = @{ Vendor = 'Разработка'; Kind = 'Development'; PackageId = '9N0DX20HK701'; Source = 'msstore'; CanManage = $true }
         'PowerShell 7' = @{ Vendor = 'Разработка'; Kind = 'Development'; Tool = 'pwsh'; PackageId = 'Microsoft.PowerShell'; Source = 'winget'; CanManage = $true }
         'Docker Desktop' = @{ Vendor = 'Разработка'; Kind = 'Development'; PackageId = 'Docker.DockerDesktop'; Source = 'winget'; CanManage = $true }
@@ -213,7 +214,7 @@ function Get-CodexVersion
 
 function Get-NpmLatestVersion
 {
-    param([string]$PackageName, [string]$InstalledVersion)
+    param([string]$PackageName, [string]$InstalledVersion, [string[]]$NpmOptions = @())
 
     if (-not (Test-Tool 'npm'))
     {
@@ -224,7 +225,7 @@ function Get-NpmLatestVersion
     $channel = Resolve-NpmPackageChannel $PackageName $InstalledVersion
     Write-Log "Checking npm release channel for ${PackageName}: $channel"
     $field = if ($channel -eq 'latest') { 'version' } else { "dist-tags.$channel" }
-    $result = Invoke-CommandCapture -FilePath 'npm' -Arguments @('view', $PackageName, $field, '--silent') -NoLogCommand
+    $result = Invoke-CommandCapture -FilePath 'npm' -Arguments ($NpmOptions + @('view', $PackageName, $field, '--silent')) -NoLogCommand
     if ($result.ExitCode -ne 0)
     {
         Write-Log "npm latest lookup failed for ${PackageName}: exit code $( $result.ExitCode )"
@@ -251,9 +252,9 @@ function Get-NpmLatestVersion
 
 function Get-NpmGlobalPackageState
 {
-    param([string]$PackageName)
+    param([string[]]$PackageName, [string[]]$NpmOptions = @())
 
-    $state = [pscustomobject]@{ Status = 'ERROR'; Version = $null; Detail = '' }
+    $state = [pscustomobject]@{ Status = 'ERROR'; Version = $null; Detail = ''; PackageName = $PackageName[0]; NpmOptions = $NpmOptions }
     if (-not (Test-Tool 'npm'))
     {
         $state.Detail = 'Для проверки глобального пакета требуется npm'
@@ -262,7 +263,7 @@ function Get-NpmGlobalPackageState
 
     try
     {
-        $result = Invoke-CommandCapture -FilePath 'npm' -Arguments @('list', '-g', '--depth=0', '--json', '--silent') -NoLogCommand
+        $result = Invoke-CommandCapture -FilePath 'npm' -Arguments ($NpmOptions + @('list', '-g', '--depth=0', '--json', '--silent')) -NoLogCommand
         if ($result.ExitCode -ne 0)
         {
             Write-Log "npm global list failed: $( $result.ExitCode ): $( $result.Text )"
@@ -280,21 +281,26 @@ function Get-NpmGlobalPackageState
         {
             throw 'Expected a dependencies object'
         }
-        $dependency = if ($null -ne $dependencies)
+        $matchesInPrefix = @(foreach ($name in $PackageName)
         {
-            $dependencies.Value.PSObject.Properties[$PackageName]
-        }
-        else
+            if ($null -ne $dependencies -and $null -ne $dependencies.Value.PSObject.Properties[$name])
+            {
+                $name
+            }
+        })
+        if ($matchesInPrefix.Count -gt 1)
         {
-            $null
+            $state.Detail = "В одном каталоге npm найдены конфликтующие пакеты: $( $matchesInPrefix -join ', ' )"
+            return $state
         }
-        if ($null -eq $dependency)
+        if ($matchesInPrefix.Count -eq 0)
         {
             $state.Status = 'NOT_INSTALLED'
             $state.Detail = 'Глобальный npm-пакет не установлен в активном npm-каталоге'
             return $state
         }
-        $version = ConvertTo-VersionOrNull $dependency.Value.version
+        $state.PackageName = $matchesInPrefix[0]
+        $version = ConvertTo-VersionOrNull $dependencies.Value.PSObject.Properties[$state.PackageName].Value.version
         if ($null -eq $version)
         {
             $state.Detail = 'Пакет найден, но его установленную версию не удалось прочитать'
@@ -314,15 +320,79 @@ function Get-NpmGlobalPackageState
 
 function Get-NpmGlobalPackageVersion
 {
-    param([string]$PackageName)
+    param([string]$PackageName, [string[]]$NpmOptions = @())
 
-    $state = Get-NpmGlobalPackageState $PackageName
+    $state = Get-NpmGlobalPackageState $PackageName $NpmOptions
     if ($state.Status -eq 'INSTALLED')
     {
         return $state.Version
     }
     Write-Log "${PackageName}: $( $state.Detail )"
     return $null
+}
+
+function Get-OpenCodeNpmState
+{
+    param($Definition)
+
+    $packages = @($Definition.NpmPackage, $Definition.LegacyNpmPackage)
+    $command = Get-Command $Definition.Tool -ErrorAction SilentlyContinue
+    if (-not $command)
+    {
+        return Get-NpmGlobalPackageState $packages
+    }
+
+    $unmanaged = [pscustomobject]@{ Status = 'UNMANAGED'; Detail = 'Активная команда OpenCode установлена вне npm. Используйте её способ установки.' }
+    $path = $command.Source
+    if (-not $path -or -not [IO.Path]::IsPathRooted($path) -or
+        [IO.Path]::GetFileName($path) -notin @('opencode.ps1', 'opencode.cmd', 'opencode'))
+    {
+        return $unmanaged
+    }
+
+    $state = Get-NpmGlobalPackageState $packages @('--prefix', [IO.Path]::GetDirectoryName($path))
+    if ($state.Status -eq 'NOT_INSTALLED')
+    {
+        return $unmanaged
+    }
+    return $state
+}
+
+function Invoke-OpenCodeNpmAction
+{
+    param($Definition, [string]$Action)
+
+    $state = Get-OpenCodeNpmState $Definition
+    if ($state.Status -in @('ERROR', 'UNMANAGED'))
+    {
+        throw $state.Detail
+    }
+    if ($state.Status -eq 'NOT_INSTALLED')
+    {
+        if ($Action -eq 'Install')
+        {
+            Invoke-LoggedCommand 'npm' @('install', '-g', "$($state.PackageName)@latest")
+        }
+        else
+        {
+            Write-Log 'OpenCode CLI is not installed'
+        }
+        return
+    }
+    if ($Action -eq 'Uninstall')
+    {
+        Invoke-LoggedCommand 'npm' ($state.NpmOptions + @('uninstall', '-g', $state.PackageName))
+    }
+    elseif ($Action -eq 'Update')
+    {
+        $latestVersion = Get-NpmLatestVersion $state.PackageName $state.Version $state.NpmOptions
+        if ($null -eq $latestVersion) { throw 'Не удалось получить доступную версию OpenCode из npm' }
+        Update-NpmPackage $state.PackageName 'OpenCode CLI' $state.Version $latestVersion $state.NpmOptions
+    }
+    else
+    {
+        Write-Log 'OpenCode CLI is already installed'
+    }
 }
 
 function Get-WingetPackageState
@@ -1226,6 +1296,12 @@ function Invoke-ComponentAction
         if ($owner -eq 'nvm') { throw 'Node is managed by NVM; install or remove its versions through NVM' }
     }
     if ($Stage -eq '.NET SDK 10') { Assert-DevelopmentUpdateAllowed $Stage }
+
+    if ($definition.Kind -eq 'OpenCodeCli')
+    {
+        Invoke-OpenCodeNpmAction $definition $Action
+        return
+    }
 
     if ($definition.Kind -in @('StoreDesktop', 'WingetDesktop', 'Development'))
     {

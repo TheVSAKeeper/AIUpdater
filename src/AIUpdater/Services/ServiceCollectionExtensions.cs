@@ -1,5 +1,4 @@
 ﻿using AIUpdater.Bootstrap;
-using AIUpdater.Services.Parsers;
 using AIUpdater.ViewModels;
 using AIUpdater.Views;
 using KeepShell.Bootstrap;
@@ -34,15 +33,10 @@ public static class ServiceCollectionExtensions
             AppVersion = typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "неизвестна",
             DataDirectory = paths.DataDirectory,
         });
-        services.AddSingleton<IChangelogFormatParser, GitHubReleasesChangelogParser>();
-        services.AddSingleton<IChangelogFormatParser, AtomChangelogParser>();
-        services.AddSingleton<IChangelogFormatParser, AgyCliChangelogParser>();
-        services.AddSingleton<IChangelogFormatParser, DotNetReleasesChangelogParser>();
-        services.AddSingleton<IChangelogFormatParser, NpmRegistryChangelogParser>();
-        services.AddSingleton<IChangelogFormatParser, CodexAppChangelogParser>();
-        services.AddSingleton<IChangelogFormatParser, AntigravityDesktopChangelogParser>();
-        services.AddSingleton<IChangelogFormatParser, HtmlChangelogParser>();
-        services.AddSingleton<IChangelogFormatParser, MarkdownChangelogParser>();
+        foreach (var parser in ChangelogService.CreateDefaultParsers())
+        {
+            services.AddSingleton(parser);
+        }
         services.AddSingleton<IChangelogRepository>(provider => new FileChangelogRepository(
             paths.ChangelogDirectory,
             provider.GetRequiredService<ILogger<FileChangelogRepository>>()));

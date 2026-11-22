@@ -22,7 +22,7 @@
   <a href="CHANGELOG.md">Что нового</a>
 </p>
 
-AIUpdater проверяет и обновляет 17 компонентов OpenAI, Anthropic, Google, DeepSeek и окружения разработки.
+AIUpdater проверяет и обновляет инструменты OpenAI, Anthropic, Google, DeepSeek и OpenCode, а также окружение разработки.
 Видно, какая версия установлена, что доступно и какой шаг выполняется сейчас. Обновления выбираешь сам;
 ошибка одного компонента не стирает результаты остальных.
 
@@ -67,6 +67,7 @@ AIUpdater проверяет и обновляет 17 компонентов Ope
 | Anthropic | Claude Desktop, Claude Code, Claude npm, Claude плагины |
 | Google | Antigravity Desktop, Antigravity CLI (`agy`) |
 | DeepSeek | DeepSeek Harness (`DSH`) |
+| OpenCode | OpenCode CLI (npm) |
 | Разработка | Windows Terminal, PowerShell 7, Docker Desktop, .NET, Git, Node.js |
 
 Node.js обновляется в пределах текущей major-ветки с учётом владельца установки (`nvm` или `winget`).

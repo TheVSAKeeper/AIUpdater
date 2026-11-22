@@ -200,10 +200,11 @@ internal static partial class Program
     private static void CheckChangelog(string output, IReadOnlyCollection<UpdateStage> stages, IServiceProvider provider)
     {
         var parsers = provider.GetServices<IChangelogFormatParser>().ToArray();
-        Check(parsers.Length == 9, "DI container did not register all 9 IChangelogFormatParser strategies");
+        Check(parsers.Length == 10, "DI container did not register all 10 IChangelogFormatParser strategies");
         var resolvedMainVm = provider.GetRequiredService<MainViewModel>();
         var resolvedChangelogVm = provider.GetRequiredService<ChangelogViewModel>();
-        Check(resolvedMainVm.Stages.Count == 17 && resolvedChangelogVm.HasStages, "DI container did not resolve MainViewModel and ChangelogViewModel");
+        Check(resolvedMainVm.Stages.Select(stage => stage.Id).SequenceEqual(stages.Select(stage => stage.Id)) && resolvedChangelogVm.HasStages,
+            "DI container did not resolve the full stage catalog in MainViewModel and ChangelogViewModel");
 
         var cacheDir = Path.Combine(output, "changelog-cache-" + Guid.NewGuid().ToString("N"));
         var repository = new FileChangelogRepository(cacheDir);
@@ -377,6 +378,18 @@ internal static partial class Program
         var ghParsed = changelogService.ParseReleases(ghJson, "github-releases");
         Check(ghParsed.Count == 1 && ghParsed[0].Version == "7.5.4" && ghParsed[0].Groups[0].Category == ChangeCategory.Fixed,
             "GitHub releases parser failed to parse github-releases JSON");
+        var openCodeSource = stages.Single(stage => stage.Id == "OpenCode CLI").GetChangelogSource();
+        var openCodeParsed = changelogService.ParseReleases(
+            """
+            [
+              {"tag_name":"v2.3.2","body":"### Fixes\n- Fixed terminal startup"},
+              {"tag_name":"process-daemon-v0.6.0","body":"Daemon release"},
+              {"tag_name":"v1.19.6","body":"### Fixes\n- Fixed plugin loading"}
+            ]
+            """,
+            openCodeSource.Format);
+        Check(openCodeParsed.Select(release => release.Version).SequenceEqual(["2.3.2", "1.19.6"]),
+            "OpenCode changelog did not select the CLI releases from both major versions");
         Check(changelogService.ParseReleases("   ", "markdown").Count == 0, "Empty input returned non-empty releases");
 
         var cachedRelease = new ChangelogRelease
@@ -421,7 +434,8 @@ internal static partial class Program
         var changelogWindow = new ChangelogFixture(stages, agyStage, changelogService);
         var changelogVm = changelogWindow.ViewModel;
         var componentList = (ListBox)changelogWindow.FindName("ComponentList");
-        Check(componentList.Items.Groups?.Count == 5, "ChangelogWindow did not group components by Vendor into 5 groups");
+        Check(componentList.Items.Groups?.Count == stages.Select(stage => stage.Vendor).Distinct().Count(),
+            "ChangelogWindow did not group components by Vendor");
         var searchBox = (TextBox)changelogWindow.FindName("ComponentSearchBox");
         searchBox.Text = "DeepSeek";
         Check(componentList.Items.Count == 1, "ComponentSearchBox filter did not narrow component list to DeepSeek");

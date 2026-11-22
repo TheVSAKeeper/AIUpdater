@@ -348,3 +348,96 @@ if ($storeResult.Result -ne 'AVAILABLE' -or $storeResult.Installed -ne '26.1103.
     throw 'Store update echoing installed Package.Id.Version leaked identical Available version'
 }
 Write-Output 'PASS: Store update echoing installed package version omits duplicate target version'
+
+$script:hasNpm = $true
+$script:openCodePrefix = 'C:\Other npm prefix'
+$script:openCodePath = Join-Path $script:openCodePrefix 'opencode.ps1'
+$script:npmMutations = [System.Collections.Generic.List[string]]::new()
+function Get-Command
+{
+    if ($script:openCodePath) { return [pscustomobject]@{ Source = $script:openCodePath } }
+}
+function Get-NpmLatestVersion
+{
+    param($PackageName, $InstalledVersion, $NpmOptions)
+    if ($PackageName -ne $script:openCodePackage -or ($NpmOptions -join '|') -ne "--prefix|$script:openCodePrefix")
+    {
+        throw 'OpenCode version lookup selected the wrong package or prefix'
+    }
+    return $script:openCodeLatest
+}
+function Invoke-CommandCapture
+{
+    param($FilePath, $Arguments, [switch]$NoLogCommand)
+    if ($FilePath -eq 'opencode' -and ($Arguments -join '|') -eq '--version')
+    {
+        return [pscustomobject]@{ ExitCode = 0; Text = '2.3.2' }
+    }
+    $expected = if ($script:openCodePath) { "--prefix|$script:openCodePrefix|" } else { '' }
+    if ($FilePath -ne 'npm' -or ($Arguments -join '|') -ne "${expected}list|-g|--depth=0|--json|--silent")
+    {
+        throw 'OpenCode inventory selected the wrong npm prefix'
+    }
+    $inventory = @{ dependencies = @{} }
+    if ($script:openCodePackage)
+    {
+        $inventory.dependencies[$script:openCodePackage] = @{ version = $script:openCodeVersion }
+    }
+    return [pscustomobject]@{ ExitCode = 0; Text = ($inventory | ConvertTo-Json -Compress) }
+}
+function Invoke-LoggedCommand
+{
+    param($FilePath, $Arguments)
+    $script:npmMutations.Add((@($FilePath) + $Arguments) -join '|')
+    $script:openCodeVersion = $script:openCodeLatest
+}
+foreach ($openCode in @(
+    @{ Package = 'opencode-ai'; Installed = '1.17.7'; Latest = '1.19.6' },
+    @{ Package = '@opencode/cli'; Installed = '2.3.1'; Latest = '2.3.2' }
+))
+{
+    $script:openCodePackage = $openCode.Package
+    $script:openCodeVersion = $openCode.Installed
+    $script:openCodeLatest = $openCode.Latest
+    $script:messages.Clear()
+    Invoke-UpdaterMain -Vendor 'OpenCode' -OnlyStage 'OpenCode CLI' -CheckOnly -NoExit
+    $result = Read-Result
+    if ($result.Result -ne 'AVAILABLE' -or $result.Installed -ne $openCode.Installed -or $result.Available -ne $openCode.Latest -or $script:npmMutations.Count)
+    {
+        throw "OpenCode check did not report the update for $($openCode.Package) without modifying npm"
+    }
+    Invoke-StageUpdate 'OpenCode CLI'
+    Invoke-ComponentAction 'OpenCode CLI' 'Uninstall'
+    $expectedUpdate = "npm|--prefix|$script:openCodePrefix|install|-g|$($openCode.Package)@$($openCode.Latest)"
+    $expectedUninstall = "npm|--prefix|$script:openCodePrefix|uninstall|-g|$($openCode.Package)"
+    if (($script:npmMutations -join ';') -ne "$expectedUpdate;$expectedUninstall")
+    {
+        throw 'OpenCode update or uninstall targeted the wrong npm package or prefix'
+    }
+    $script:npmMutations.Clear()
+}
+$script:openCodePath = 'C:\Standalone tools\opencode.exe'
+$script:messages.Clear()
+Invoke-CheckStage 'OpenCode CLI'
+$result = Read-Result
+if ($result.Result -ne 'UNKNOWN' -or $result.Installed -ne '2.3.2')
+{
+    throw 'Standalone OpenCode was not recognized'
+}
+try
+{
+    Invoke-ComponentAction 'OpenCode CLI' 'Install'
+    throw 'OpenCode accepted installation over an unmanaged copy'
+}
+catch
+{
+    if ($_.Exception.Message -notlike 'Активная команда OpenCode*' -or $script:npmMutations.Count) { throw }
+}
+$script:openCodePath = $null
+$script:openCodePackage = $null
+Invoke-ComponentAction 'OpenCode CLI' 'Install'
+if (($script:npmMutations -join ';') -ne 'npm|install|-g|@opencode/cli@latest')
+{
+    throw 'OpenCode fresh install did not use the current package and npm prefix'
+}
+Write-Output 'PASS: OpenCode check, update and removal use the active V1/V2 npm prefix; standalone CLI is detected; fresh install uses the V2 package'

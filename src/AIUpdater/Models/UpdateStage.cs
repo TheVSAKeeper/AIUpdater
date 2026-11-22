@@ -59,6 +59,11 @@ public sealed class UpdateStage : ObservableObject
             "https://registry.npmjs.org/@deepseek-ai/dsh",
             "npm-registry",
             "История выпусков @deepseek-ai/dsh из реестра npm (включая RC-сборки, требования к Node.js и изменения подпакетов).")),
+        new("OpenCode CLI", "OpenCode", "OpenCode CLI", true, static _ => new(
+            "https://github.com/anomalyco/opencode/releases",
+            "https://api.github.com/repos/anomalyco/opencode/releases?per_page=60",
+            "opencode-releases",
+            "Официальные выпуски OpenCode CLI на GitHub.")),
         new("Windows Terminal", "Разработка", "Windows Terminal", true, static _ => new(
             "https://github.com/microsoft/terminal/releases",
             "https://api.github.com/repos/microsoft/terminal/releases?per_page=10",

@@ -110,14 +110,17 @@ internal static partial class Program
 
     private static void CheckParallelOperationLayout(VisualTestHost host, MainWindow window, ShellViewModel shell, string output)
     {
-        Await(WaitForParallelStages(shell.Updates));
+        var expectedActive = shell.Updates.Vendors.Count - 1;
+        Await(WaitForParallelStages(shell.Updates, expectedActive));
         shell.Navigate(SectionKey.Updates);
         host.Settle();
         var updates = Descendants<UpdatesView>(window).Single();
         var status = Descendants<StatusBarView>(window).Single();
         var cards = Descendants<StageCardView>(updates).Where(card => card.IsVisible).ToArray();
-        Check(shell.Updates.RunTotal == 17 && shell.Updates.CompletedCount == 1 && shell.Updates.QueuedCount == 12, "Parallel fixture did not reproduce the owner's running queue");
-        Check(cards.Count(card => ((TextBlock)card.FindName("OperationDetailText")).Text.Contains("37%")) == 4, "Per-component download details were lost or assigned to queued work");
+        var expectedTotal = shell.Updates.Stages.Count;
+        Check(shell.Updates.RunTotal == expectedTotal && shell.Updates.CompletedCount == 1 && shell.Updates.QueuedCount == expectedTotal - expectedActive - 1,
+            "Parallel fixture did not queue the remaining components");
+        Check(cards.Count(card => ((TextBlock)card.FindName("OperationDetailText")).Text.Contains("37%")) == expectedActive, "Per-component download details were lost or assigned to queued work");
         foreach (var width in new[] { 1200, 1000 })
         foreach (var scale in new[] { 1.0, 1.6 })
         {
@@ -135,8 +138,8 @@ internal static partial class Program
             host.Settle();
             var activeCards = Descendants<StageCardView>(updates).Where(card => card.IsVisible).ToArray();
             Render((FrameworkElement)window.Content, Path.Combine(output, $"parallel-active-{width}-{(int)(scale * 100)}.png"), width, width == 1200 ? 800 : 700);
-            Check(activeCards.Length == 4 && activeCards.Select(card => ((StageCardViewModel)card.DataContext).Stage.Vendor).Distinct().Count() == 4,
-                $"The active filter did not bring all four vendors into one list: visible={activeCards.Length}, model={shell.Updates.ShowActiveOnly}, all={((ItemsControl)updates.FindName("StageItemsControl")).IsVisible}, running={((ItemsControl)updates.FindName("RunningItemsControl")).Items.Count}");
+            Check(activeCards.Length == expectedActive && activeCards.Select(card => ((StageCardViewModel)card.DataContext).Stage.Vendor).Distinct().Count() == expectedActive,
+                $"The active filter did not bring all running vendors into one list: visible={activeCards.Length}, model={shell.Updates.ShowActiveOnly}, all={((ItemsControl)updates.FindName("StageItemsControl")).IsVisible}, running={((ItemsControl)updates.FindName("RunningItemsControl")).Items.Count}");
             ((CheckBox)updates.FindName("ActiveOnlyToggle")).SetCurrentValue(ToggleButton.IsCheckedProperty, false);
             host.Settle();
         }
@@ -145,25 +148,25 @@ internal static partial class Program
         ((CheckBox)updates.FindName("ActiveOnlyToggle")).SetCurrentValue(ToggleButton.IsCheckedProperty, true);
         host.Settle();
         var runningTiles = Descendants<StageCardView>(updates).Where(card => card.IsVisible).ToArray();
-        Check(runningTiles.Length == 4
+        Check(runningTiles.Length == expectedActive
               && runningTiles.All(card => ((TextBlock)card.FindName("OperationDetailText")).Text.Contains("37%"))
               && Descendants<KeepShell.Views.Controls.CardColumnsPanel>((ItemsControl)updates.FindName("RunningItemsControl")).Any(),
             "The active-only tile layout did not show all running components with their progress");
         shell.Preferences.UseUpdateTiles = false;
         shell.Navigate(SectionKey.Logs);
         host.Settle();
-        Check(status.IsVisible && shell.OperationCaption.Contains("В работе: 4"), "Progress disappeared when navigating away from updates");
+        Check(status.IsVisible && shell.OperationCaption.Contains($"В работе: {expectedActive}"), "Progress disappeared when navigating away from updates");
         Render((FrameworkElement)window.Content, Path.Combine(output, "parallel-logs-1000.png"), 1000, 700);
         shell.Navigate(SectionKey.Updates);
         shell.Updates.ShowActiveOnly = true;
-        Console.WriteLine("PASS: 17 components, four simultaneous processes, current row details, compact global progress and navigation at two widths and scales");
+        Console.WriteLine($"PASS: {expectedTotal} components, {expectedActive} simultaneous processes, current row details, compact global progress and navigation at two widths and scales");
     }
 
-    private static async Task WaitForParallelStages(MainViewModel updates)
+    private static async Task WaitForParallelStages(MainViewModel updates, int expectedActive)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        while (updates.IsRunning && (updates.ActiveCount != 4 || updates.CompletedCount != 1
-               || updates.Vendors.SelectMany(vendor => vendor.Cards).Cast<StageCardViewModel>().Count(card => card.OperationDetail.Contains("37%")) != 4))
+        while (updates.IsRunning && (updates.ActiveCount != expectedActive || updates.CompletedCount != 1
+               || updates.Vendors.SelectMany(vendor => vendor.Cards).Cast<StageCardViewModel>().Count(card => card.OperationDetail.Contains("37%")) != expectedActive))
             await Task.Delay(20, timeout.Token);
     }
 
@@ -190,7 +193,7 @@ internal static partial class Program
             shell.Navigate(SectionKey.Updates);
             host.Settle();
             var cards = Descendants<StageCardView>(updates).ToArray();
-            Check(cards.Length == 17, "The update page did not materialize every tool card");
+            Check(cards.Length == shell.Updates.Stages.Count, "The update page did not materialize every tool card");
             var widths = cards.Select(card => card.ActualWidth).ToArray();
             Check(widths.Max() - widths.Min() < 1, "Vendor card widths differ");
             var positions = cards.Select(card => ((TextBlock)card.FindName("StageTitle")).TranslatePoint(new(), updates).X).ToArray();

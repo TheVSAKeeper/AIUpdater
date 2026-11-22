@@ -41,6 +41,7 @@ public sealed class ChangelogService(
     public static IReadOnlyList<IChangelogFormatParser> CreateDefaultParsers() =>
     [
         new GitHubReleasesChangelogParser(),
+        new GitHubReleasesChangelogParser("opencode-releases", @"^v\d+\.\d+\.\d+(?:[-+]|$)"),
         new AtomChangelogParser(),
         new AgyCliChangelogParser(),
         new DotNetReleasesChangelogParser(),

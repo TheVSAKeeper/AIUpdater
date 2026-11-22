@@ -134,6 +134,7 @@ function Get-Command
 {
     param($Name, $ErrorAction)
     if ($Name -eq 'node') { return [pscustomobject]@{ Source = 'C:\Program Files\nodejs\node.exe' } }
+    if ($Name -eq 'opencode') { return $null }
     return [pscustomobject]@{ Source = $script:testScriptPath }
 }
 function Invoke-CommandCapture
@@ -197,9 +198,10 @@ function Invoke-WebRequest
 
 Invoke-UpdaterMain -CheckOnly -Action 'Update' -NoExit
 $checkResults = @($script:messages | Where-Object { $_ -match '^=== CHECK ' })
-if ($checkResults.Count -ne 17)
+$expectedStages = @((Get-StageDefinitions).Keys)
+if ($checkResults.Count -ne $expectedStages.Count)
 {
-    throw "Expected seventeen check results; received $( $checkResults.Count )"
+    throw "Expected $( $expectedStages.Count ) check results; received $( $checkResults.Count )"
 }
 if (@($checkResults | Where-Object { $_ -match 'CHECK AVAILABLE' }).Count -ne 15)
 {
@@ -218,9 +220,13 @@ if ($script:HadFailure)
     throw 'Check-only dispatcher failed'
 }
 $uiResults = @($script:messages | Where-Object { $_ -like 'UI_RESULT *' } | ForEach-Object { $_.Substring(10) | ConvertFrom-Json })
-if ($uiResults.Count -ne 17)
+if (Compare-Object -ReferenceObject $expectedStages -DifferenceObject @($uiResults.Stage))
 {
     throw 'Missing structured results for check-only stages'
+}
+if (($uiResults | Where-Object Stage -EQ 'OpenCode CLI').Result -ne 'NOT_INSTALLED')
+{
+    throw 'Absent OpenCode npm packages were not recognized'
 }
 $cliResult = $uiResults | Where-Object Stage -EQ 'Claude Code'
 if ($cliResult.Result -ne 'AVAILABLE' -or $cliResult.Installed -ne '1.0.0' -or $cliResult.Available -ne '2.0.0')
@@ -279,7 +285,7 @@ if (-not ($script:messages -match 'CHECK ERROR: Claude Desktop'))
 {
     throw 'Missing winget misclassified'
 }
-Write-Output 'PASS: all seventeen check-only stages, no modifying commands or restarts, available/current/unknown/error/missing outcomes'
+Write-Output 'PASS: all check-only stages, no modifying commands or restarts, available/current/unknown/error/missing outcomes'
 
 function Test-Tool
 {

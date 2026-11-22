@@ -170,21 +170,28 @@ function Test-CliUpdate
         Write-CheckResult $Stage 'ERROR' 'Could not read installed version' -Info 'Не удалось прочитать установленную версию'
         return
     }
+    Test-NpmPackageUpdate $Stage $PackageName $installed
+}
+
+function Test-NpmPackageUpdate
+{
+    param([string]$Stage, [string]$PackageName, [string]$Installed, [string[]]$NpmOptions = @())
+
     try
     {
-        $available = Get-NpmLatestVersion $PackageName $installed
+        $available = Get-NpmLatestVersion $PackageName $Installed $NpmOptions
     }
     catch
     {
-        Write-CheckResult $Stage 'ERROR' "Latest npm version query failed: $( $_.Exception.Message )" $installed -Info 'Не удалось выполнить запрос доступной версии в npm'
+        Write-CheckResult $Stage 'ERROR' "Latest npm version query failed: $( $_.Exception.Message )" $Installed -Info 'Не удалось выполнить запрос доступной версии в npm'
         return
     }
     if ($null -eq $available)
     {
-        Write-CheckResult $Stage 'ERROR' 'Could not read latest npm version' $installed -Info 'Не удалось получить доступную версию из npm'
+        Write-CheckResult $Stage 'ERROR' 'Could not read latest npm version' $Installed -Info 'Не удалось получить доступную версию из npm'
         return
     }
-    Compare-CheckVersions $Stage $installed $available
+    Compare-CheckVersions $Stage $Installed $available
 }
 
 function Get-AgyLatestVersion
@@ -329,6 +336,15 @@ function Invoke-CheckStage
         }
         'NpmGlobal' {
             Test-CliUpdate $Stage $definition.Tool $definition.NpmPackage -NpmPackage
+        }
+        'OpenCodeCli' {
+            $state = Get-OpenCodeNpmState $definition
+            switch ($state.Status)
+            {
+                'INSTALLED' { Test-NpmPackageUpdate $Stage $state.PackageName $state.Version $state.NpmOptions }
+                'UNMANAGED' { Write-CheckResult $Stage 'UNKNOWN' $state.Detail (Get-ToolVersion $definition.Tool) -Info $state.Detail }
+                default { Write-CheckResult $Stage $state.Status $state.Detail -Info $state.Detail }
+            }
         }
         'Plugins' {
             Test-PluginsUpdate $Stage $definition.Tool

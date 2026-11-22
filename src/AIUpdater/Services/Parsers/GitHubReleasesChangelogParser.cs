@@ -5,13 +5,15 @@ using System.Text.RegularExpressions;
 
 namespace AIUpdater.Services.Parsers;
 
-public sealed class GitHubReleasesChangelogParser : IChangelogFormatParser
+public sealed class GitHubReleasesChangelogParser(
+    string formatName = "github-releases",
+    string? tagPattern = null) : IChangelogFormatParser
 {
     private const int MaxPerChannel = 12;
 
     public bool CanParse(string format) =>
-        string.Equals(format, "github-releases", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(format, "github", StringComparison.OrdinalIgnoreCase);
+        string.Equals(format, formatName, StringComparison.OrdinalIgnoreCase)
+        || (formatName == "github-releases" && string.Equals(format, "github", StringComparison.OrdinalIgnoreCase));
 
     public IReadOnlyList<ChangelogRelease> Parse(string raw)
     {
@@ -55,6 +57,10 @@ public sealed class GitHubReleasesChangelogParser : IChangelogFormatParser
             }
 
             var tag = element.TryGetProperty("tag_name", out var tagProp) ? tagProp.GetString() : null;
+            if (tagPattern is not null && (tag is null || !Regex.IsMatch(tag, tagPattern, RegexOptions.CultureInvariant)))
+            {
+                continue;
+            }
             if (hasRustPrefix && (string.IsNullOrWhiteSpace(tag) || !tag.StartsWith("rust-v", StringComparison.OrdinalIgnoreCase)))
             {
                 continue;

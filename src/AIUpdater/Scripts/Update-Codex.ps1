@@ -1235,15 +1235,28 @@ function Update-NpmGlobalPackage
         return
     }
 
-    if ((Compare-PackageVersions $currentVersion $latestVersion) -ge 0)
+    Update-NpmPackage $PackageName $DisplayName $currentVersion $latestVersion
+}
+
+function Update-NpmPackage
+{
+    param(
+        [string]$PackageName,
+        [string]$DisplayName,
+        [string]$CurrentVersion,
+        [string]$LatestVersion,
+        [string[]]$NpmOptions = @()
+    )
+
+    if ((Compare-PackageVersions $CurrentVersion $LatestVersion) -ge 0)
     {
         Write-Log "$DisplayName global npm package is already up to date"
         return
     }
 
-    Write-Log "$DisplayName global npm update needed: $currentVersion -> $latestVersion"
-    Invoke-LoggedCommand -FilePath 'npm' -Arguments @('install', '-g', "$PackageName@$latestVersion")
-    $updatedVersion = Get-NpmGlobalPackageVersion $PackageName
+    Write-Log "$DisplayName global npm update needed: $CurrentVersion -> $LatestVersion"
+    Invoke-LoggedCommand -FilePath 'npm' -Arguments ($NpmOptions + @('install', '-g', "$PackageName@$LatestVersion"))
+    $updatedVersion = Get-NpmGlobalPackageVersion $PackageName $NpmOptions
     if ($null -ne $updatedVersion)
     {
         Write-Log "$DisplayName global npm version after update: $updatedVersion"
@@ -1446,6 +1459,10 @@ function Invoke-StageUpdate
             {
                 Update-NpmGlobalPackage -PackageName $definition.NpmPackage -DisplayName $definition.DisplayName
             }
+            elseif ($definition.Kind -eq 'OpenCodeCli')
+            {
+                Invoke-OpenCodeNpmAction $definition 'Update'
+            }
             elseif ($definition.Kind -eq 'Development')
             {
                 Update-DevelopmentTool $Stage
@@ -1565,7 +1582,7 @@ function Invoke-UpdaterMain
                 }
                 if (-not $CheckOnly)
                 {
-                    if ($Action -eq 'Uninstall' -and $script:FailureCount -eq $failureBeforeAction)
+                    if ($Action -eq 'Uninstall' -and $script:FailureCount -eq $failureBeforeAction -and $entry.Value.Kind -ne 'OpenCodeCli')
                     {
                         Write-CheckResult $stageName 'NOT_INSTALLED' 'Component removed'
                     }
