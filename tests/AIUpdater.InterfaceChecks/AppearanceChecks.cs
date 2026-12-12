@@ -21,8 +21,10 @@ internal static partial class Program
 {
     private static void CheckGalleryArguments()
     {
-        var request = GalleryHost.ParseArguments(["--themes", "light,aiupdater-dark,dark", "--pages", "updates,appearance"]);
-        Check(request.Themes.SequenceEqual(["light", AppThemes.Key, "dark"]) && request.Pages.SequenceEqual(["updates", "appearance"]),
+        var request = GalleryHost.ParseArguments(["--themes", "light,aiupdater-dark,dark", "--pages", "updates,discovery,appearance"]);
+        Check(request.Themes.SequenceEqual(["light", AppThemes.Key, "dark"]) &&
+            request.Pages.SequenceEqual(["updates", "discovery", "appearance"]) &&
+            GalleryHost.ParseArguments([]).Pages.Contains(SectionKey.Discovery),
             "Gallery dropped a requested theme or page before startup");
         foreach (var option in new[] { "--themes", "--pages" })
         {

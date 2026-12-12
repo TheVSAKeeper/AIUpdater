@@ -1,6 +1,7 @@
 ﻿using AIUpdater.Bootstrap;
 using AIUpdater.Models;
 using AIUpdater.Services;
+using AIUpdater.Services.Discovery;
 using AIUpdater.ViewModels;
 using AIUpdater.Views;
 using KeepShell.Automation;
@@ -26,7 +27,9 @@ internal sealed class GalleryHost(
     ILogger<DotNetPackageService> dotNetLogger,
     AppPaths paths) : IGalleryHost
 {
-    private static readonly string[] PageKeys = [SectionKey.Updates, SectionKey.DotNet, SectionKey.Changelog, SectionKey.Logs, SectionKey.AppLogs, SectionKey.Diagnostics, SectionKey.Settings, SettingsViewModel.AppearanceKey, SettingsViewModel.AboutKey, "confirmation"];
+    private static readonly string[] PageKeys = [SectionKey.Updates, SectionKey.Discovery, SectionKey.DotNet, SectionKey.Changelog,
+        SectionKey.Logs, SectionKey.AppLogs, SectionKey.Diagnostics, SectionKey.Settings, SettingsViewModel.AppearanceKey,
+        SettingsViewModel.AboutKey, "confirmation"];
     private readonly ShellViewModel _shell = window.ViewModel;
     public string AppName => "AI Updater";
     public string AppVersion => _shell.AppVersion;
@@ -83,6 +86,7 @@ internal sealed class GalleryHost(
         collection.AddSingleton<IChangelogContentFetcher>(backend);
         collection.AddSingleton<IUpdaterProcessRunner>(backend);
         collection.AddSingleton<IDotNetPackageService>(backend);
+        collection.AddSingleton<IDiscoveryScanner, GalleryDiscoveryScanner>();
         collection.AddSingleton<IChangelogTranslator, GalleryTranslator>();
         collection.AddHttpClient(GitHubReleaseSource.HttpClientName)
             .ConfigurePrimaryHttpMessageHandler(() => new DemoReleaseHandler());
@@ -139,6 +143,15 @@ internal sealed class GalleryHost(
             _shell.SettingsPage.Sections.Restore(item.Name);
         }
         else if (item.Name == SectionKey.Settings) _shell.ShowSettings();
+        else if (item.Name == SectionKey.Discovery)
+        {
+            _shell.Navigate(SectionKey.Discovery);
+            if (!_shell.Discovery.HasRows)
+            {
+                await _shell.Discovery.ScanCommand.ExecuteAsync(null);
+                _shell.Discovery.ToggleWatchCommand.Execute(null);
+            }
+        }
         else _shell.Navigate(item.Name);
         try
         {
