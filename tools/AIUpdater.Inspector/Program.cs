@@ -2,6 +2,7 @@
 using AIUpdater.Bootstrap;
 using AIUpdater.Services;
 using AIUpdater.ViewModels;
+using CommunityToolkit.Mvvm.Input;
 using KeepShell.Bootstrap;
 using KeepShell.Mcp;
 using KeepShell.Services.Platform;
@@ -65,6 +66,12 @@ internal static class Program
         using var services = App.ConfigureServices(settings, logging, paths, collection =>
         {
             GalleryHost.ConfigureDemo(collection);
+            collection.AddSingleton(provider => new TranslationAgentViewModel(provider.GetRequiredService<TranslationAgentSettings>())
+            {
+                // Выбор модели вызывает ExecuteAsync напрямую, минуя проверку доступности кнопки.
+                DetectCommand = new AsyncRelayCommand(() => Task.CompletedTask, () => false),
+            });
+            collection.AddSingleton<IShellLauncher, InspectorLauncher>();
             collection.AddSingleton(errors);
             collection.AddKeepShellMcp<ShellViewModel>(new McpServerOptions
             {
@@ -116,6 +123,12 @@ internal static class Program
                 ViewCapture.Save(window, screenshot);
                 Console.WriteLine(screenshot);
                 await McpChecks.RunAsync(new Uri(server.Endpoint!), preferences.EffectiveToken);
+                var agent = services.GetRequiredService<TranslationAgentViewModel>();
+                if (agent.DetectCommand.CanExecute(null) || services.GetRequiredService<IShellLauncher>() is not InspectorLauncher)
+                    throw new InvalidOperationException("В инспекторе разрешён запуск внешних программ.");
+                await agent.DetectCommand.ExecuteAsync(null);
+                if (!string.IsNullOrEmpty(agent.DetectedPath))
+                    throw new InvalidOperationException("При выборе модели инспектор обратился к установленному CLI.");
                 var releases = services.GetRequiredService<ApplicationUpdateViewModel>();
                 await releases.CheckCommand.ExecuteAsync(null);
                 if (releases.Severity != StatusSeverity.Success || releases.HasRelease)
@@ -138,5 +151,12 @@ internal static class Program
             if (server.IsRunning) throw new InvalidOperationException("Сервер остался запущен.");
             Console.WriteLine("MCP остановлен. Снимки сохранены в " + paths.DataDirectory);
         }
+    }
+
+    private sealed class InspectorLauncher : IShellLauncher
+    {
+        public bool Open(string pathOrUrl) => false;
+        public bool Reveal(string path) => false;
+        public bool Start(string executable, params string[] arguments) => false;
     }
 }

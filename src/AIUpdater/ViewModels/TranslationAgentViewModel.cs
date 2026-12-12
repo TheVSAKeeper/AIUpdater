@@ -77,7 +77,7 @@ public sealed class TranslationAgentViewModel : ObservableObject
     public IReadOnlyList<AgentEffortOption> Efforts { get; private set => SetProperty(ref field, value); } = [];
     public IRelayCommand SaveCommand { get; }
     public IRelayCommand ResetCommand { get; }
-    public IAsyncRelayCommand DetectCommand { get; }
+    public IAsyncRelayCommand DetectCommand { get; internal init; }
     public event Action? Saved;
 
     public string SavedDescription
