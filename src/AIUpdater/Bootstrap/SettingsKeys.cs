@@ -14,6 +14,7 @@ internal static class SettingsKeys
     internal const string UpdatesSortMode = "wpf.updates.sort_mode";
     internal const string UpdatesHideUninstalled = "wpf.updates.hide_uninstalled";
     internal const string UpdatesDisabledStages = "wpf.updates.disabled_stages";
+    internal const string DiscoverySelection = "wpf.discovery.selection";
     internal const string WindowLeft = "wpf.window.left";
     internal const string WindowTop = "wpf.window.top";
     internal const string WindowWidth = "wpf.window.width";

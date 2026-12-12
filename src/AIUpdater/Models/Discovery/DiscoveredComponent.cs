@@ -37,6 +37,7 @@ public sealed record DiscoveredComponent(
     public string[] Problems { get; init; } = [];
     public string Guidance { get; init; } = "";
     public bool IsMissing { get; init; }
+    public bool IsStale { get; init; }
     public DateTimeOffset CheckedAt { get; init; }
 
     internal WinGetTarget? Target { get; init; }

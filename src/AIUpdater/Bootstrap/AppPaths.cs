@@ -11,4 +11,5 @@ public sealed record AppPaths(string DataDirectory, string ScriptDirectory)
     public string ResultsFile => Path.Combine(LogsDirectory, "LastResults.json");
     public string ChangelogDirectory => Path.Combine(DataDirectory, "Changelogs");
     public string DotNetMetadataDirectory => Path.Combine(DataDirectory, "DotNetMetadata");
+    public string DiscoveryFile => Path.Combine(DataDirectory, "Discovery", "history.json");
 }
