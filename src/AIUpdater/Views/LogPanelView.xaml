@@ -1,6 +1,7 @@
 ﻿<UserControl x:Class="AIUpdater.Views.LogPanelView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:keepshell="https://schemas.keepshell.dev/wpf"
              xmlns:models="clr-namespace:AIUpdater.Models">
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVisibility" />
@@ -10,7 +11,7 @@
                 <TextBlock Text="{Binding Name}"
                            Margin="0,0,8,0" />
                 <TextBlock Text="{Binding Status}"
-                           Foreground="{Binding StatusBrush}" />
+                           keepshell:SeverityBrushBehavior.Foreground="{Binding Severity}" />
             </StackPanel>
         </DataTemplate>
         <DataTemplate DataType="{x:Type models:VendorStatus}">
@@ -25,9 +26,9 @@
                            ToolTip="{Binding Detail}"
                            Visibility="{Binding HasActiveDetail, Converter={StaticResource BoolVisibility}}" />
                 <TextBox Padding="10,6,10,6"
-                         Background="#0C1712"
+                         Background="{DynamicResource Bg.Base}"
                          BorderThickness="0"
-                         Foreground="#CCE4D6"
+                         Foreground="{DynamicResource Fg.Secondary}"
                          FontFamily="Cascadia Mono, Consolas"
                          FontSize="{Binding DataContext.LogFontSize, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"
                          IsReadOnly="True"
@@ -88,9 +89,9 @@
             <TabItem Header="Общий журнал">
                 <TextBox x:Name="LogTextBox"
                          Padding="10,6,10,6"
-                         Background="#0C1712"
+                         Background="{DynamicResource Bg.Base}"
                          BorderThickness="0"
-                         Foreground="#CCE4D6"
+                         Foreground="{DynamicResource Fg.Secondary}"
                          FontFamily="Cascadia Mono, Consolas"
                          FontSize="{Binding LogFontSize, Mode=OneWay}"
                          IsReadOnly="True"

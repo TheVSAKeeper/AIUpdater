@@ -29,9 +29,9 @@ internal sealed class GalleryHost(
     public Window Window => window;
     public IReadOnlyList<GalleryCase> Cases { get; } = pages.Select(key => new GalleryCase(key == "confirmation" ? "dialog" : GalleryCase.PageKind, key)).ToArray();
 
-    internal static async Task<int> RunAsync(IEnumerable<string> args)
+    internal static GalleryArguments ParseArguments(IEnumerable<string> args)
     {
-        var startedAt = Stopwatch.GetTimestamp();
+        AppThemes.Register();
         var arguments = GalleryArguments.Parse(args, new GalleryDefaults
         {
             Directory = Path.Combine(Environment.CurrentDirectory, "artifacts", "gallery"),
@@ -42,14 +42,25 @@ internal sealed class GalleryHost(
             var known = requested.Where(PageKeys.Contains).Distinct().ToArray();
             return known.Length == 0 ? PageKeys : known;
         });
+        if (arguments.Unknown.Count != 0)
+        {
+            throw new ArgumentException($"Неизвестные параметры, страницы или темы галереи: {string.Join(", ", arguments.Unknown)}.");
+        }
+        return arguments;
+    }
+
+    internal static async Task<int> RunAsync(IEnumerable<string> args)
+    {
+        var startedAt = Stopwatch.GetTimestamp();
+        var arguments = ParseArguments(args);
         var paths = new AppPaths(Path.Combine(Path.GetFullPath(arguments.Directory), ".state", Guid.NewGuid().ToString("N")), AppContext.BaseDirectory);
         ISettingsStore settings = new SettingsStore(paths.SettingsFile);
         try
         {
             settings.SetValue(SettingsKeys.TranslationSelection, JsonSerializer.Serialize(new TranslationAgentSelection { BackendId = "antigravity", Automatic = false }));
             settings.SetDouble(SettingsKeys.FontScale, arguments.FontScale);
-            AppThemes.Initialize(settings);
-            if (arguments.Themes.Any(key => ThemeManager.Find(key) is null)) throw new ArgumentException("Указана незарегистрированная тема галереи.");
+            settings.SetValue(ThemeManager.SettingsKeyName, arguments.Themes[0]);
+            AppThemes.Apply(settings);
             using var logging = KeepShellLogging.Bootstrap(new() { LogsDirectory = paths.LogsDirectory, FileNamePrefix = "app-", WriteToDebug = false });
             var backend = new GalleryBackend();
             using var services = App.ConfigureServices(settings, logging, paths, collection =>
@@ -73,7 +84,6 @@ internal sealed class GalleryHost(
             services.GetRequiredService<KeepShell.Diagnostics.DiagnosticsCollector>().CaptureMachine(mainWindow);
             var exitCode = await GalleryRunner.RunAsync(host, arguments);
             galleryLogger.GalleryCompleted(exitCode, (long)Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds);
-            settings.Close();
             return exitCode;
         }
         finally { settings.Close(); }

@@ -113,6 +113,18 @@ public sealed class ShellViewModel : ShellViewModelBase, IAppNavigator, IDisposa
         {
             _monitor.SetPhase(Updates.IsRunning ? "обновление" : null);
             OnPropertyChanged(nameof(IsBusy));
+            if (!Updates.IsRunning && Preferences.EnableToastNotifications)
+            {
+                if (Updates.LastRunHadErrors)
+                {
+                    Toasts.Show("Операция завершилась с ошибками.", "Открыть журнал",
+                        () => Navigate(SectionKey.Logs), StatusSeverity.Error);
+                }
+                else
+                {
+                    Toasts.Show(Updates.OverallStatusText);
+                }
+            }
         }
         if (e.PropertyName == nameof(MainViewModel.StatusCaption)) OnPropertyChanged(nameof(OperationCaption));
     }

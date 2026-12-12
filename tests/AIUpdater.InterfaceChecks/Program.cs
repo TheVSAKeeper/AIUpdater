@@ -3,13 +3,12 @@ using AIUpdater.Models;
 using AIUpdater.Services;
 using AIUpdater.ViewModels;
 using AIUpdater.Views;
+using KeepShell.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.IO;
 using System.Text;
 using System.Windows;
-using System.Windows.Automation.Peers;
-using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -86,83 +85,6 @@ internal static partial class Program
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var stream = File.Create(path);
         encoder.Save(stream);
-    }
-
-    private static void CheckStyles(string output)
-    {
-        foreach (var type in new[] { typeof(Button), typeof(CheckBox), typeof(TextBox), typeof(ComboBox), typeof(ComboBoxItem), typeof(ToolTip), typeof(ContextMenu), typeof(MenuItem), typeof(Separator), typeof(GridSplitter), typeof(TabControl), typeof(TabItem), typeof(ListBox), typeof(ListBoxItem), typeof(ScrollViewer), typeof(ScrollBar), typeof(ProgressBar) })
-        {
-            var style = Application.Current.TryFindResource(type) as Style;
-            Check(style is not null, $"Missing KeepShell style: {type.Name}");
-        }
-
-        Check(KeepShell.Bootstrap.ThemeManager.Current is { Key: "aiupdater-dark", IsDark: true }, "Custom KeepShell theme was not initialized");
-        var basePalette = new ResourceDictionary { Source = new("pack://application:,,,/KeepShell;component/Resources/Themes/Dark.xaml") };
-        var appPalette = new ResourceDictionary { Source = new("pack://application:,,,/AIUpdater;component/Resources/Themes/DarkGreen.xaml") };
-        var missing = basePalette.Keys.Cast<object>().Where(key => !appPalette.Contains(key)).ToArray();
-        Check(missing.Length == 0, $"Custom palette is missing KeepShell tokens: {string.Join(", ", missing)}");
-
-        var samples = new StackPanel();
-        var boxes = new[]
-        {
-            new CheckBox { Content = "Не выбрано", IsChecked = false },
-            new CheckBox { Content = "Выбрано", IsChecked = true },
-            new CheckBox { Content = "Недоступно", IsEnabled = false },
-            new CheckBox { Content = "Выбрано, недоступно", IsChecked = true, IsEnabled = false },
-        };
-
-        foreach (var box in boxes)
-        {
-            box.Padding = new(8);
-            samples.Children.Add(box);
-        }
-
-        var text = new TextBox { IsReadOnly = true, Text = "Тёмное текстовое поле с выделением и меню копирования", Padding = new(10), Margin = new(0, 12, 0, 0) };
-        samples.Children.Add(text);
-        var gallery = new Border { Background = (Brush)Application.Current.FindResource("Bg.Base"), Padding = new(20), Child = samples };
-        Render(gallery, Path.Combine(output, "checkbox-states.png"), 560, 300);
-        var emptyBorder = (Border)boxes[0].Template.FindName("Box", boxes[0]);
-        var checkedBorder = (Border)boxes[1].Template.FindName("Box", boxes[1]);
-        Check(emptyBorder.Background == Application.Current.FindResource("Bg.Surface"), "Unchecked checkbox has a light background");
-        Check(checkedBorder.Background == Application.Current.FindResource("Accent.Primary"), "Checked checkbox has no accent fill");
-        Check(((UIElement)boxes[1].Template.FindName("CheckMark", boxes[1])).Visibility == Visibility.Visible, "Checked glyph is missing");
-        Check(boxes[2].Opacity < boxes[0].Opacity, "Disabled checkbox looks active");
-        var toggle = (IToggleProvider)new CheckBoxAutomationPeer(boxes[0]).GetPattern(PatternInterface.Toggle)!;
-        toggle.Toggle();
-        Check(boxes[0].IsChecked == true, "Custom checkbox broke the standard toggle action");
-        text.SelectAll();
-        Check(text.ContextMenu is { Items.Count: 2 }, "Text menu fell back to system commands");
-        var textMenu = text.ContextMenu!;
-        textMenu.PlacementTarget = text;
-        textMenu.ApplyTemplate();
-        textMenu.Measure(new(260, 120));
-        textMenu.Arrange(new(0, 0, 260, 120));
-        textMenu.UpdateLayout();
-        Check(((MenuItem)textMenu.Items[0]).CommandTarget == text, "Copy command is not bound to the text field");
-        Render(textMenu, Path.Combine(output, "text-menu.png"), 260, 90);
-        var tooltip = new ToolTip { Content = "Причина последней проверки. Подсказка использует ту же тёмную палитру." };
-        Render(tooltip, Path.Combine(output, "tooltip.png"), 350, 70);
-        var changelog = new ChangelogFixture([]);
-        var list = (ListBox)changelog.FindName("ComponentList");
-        System.Windows.Data.BindingOperations.ClearBinding(list, Selector.SelectedItemProperty);
-        list.ItemsSource = new[] { new { Name = "ChatGPT / Codex" }, new { Name = "Claude Code" }, new { Name = "Antigravity CLI" } };
-        list.SelectedIndex = 0;
-        ((TextBox)changelog.FindName("ChangelogTextBox")).Text = "Пример содержимого окна «Что нового».\nПроверка тёмных рамок, списка, выделения и полосы прокрутки.";
-        Render((FrameworkElement)changelog.Content, Path.Combine(output, "changelog.png"), 920, 600);
-        Check(Descendants<ListBoxItem>(list).All(item => item.Template is not null), "Changelog rows lost their template");
-        Render((FrameworkElement)changelog.Content, Path.Combine(output, "changelog-wide.png"), 1120, 740);
-        Render((FrameworkElement)changelog.Content, Path.Combine(output, "changelog-minimum.png"), 860, 540);
-        changelog.Close();
-        var dialogModel = new MessageDialogViewModel("Удаление компонента", "Удалить выбранный компонент?", true, "Удалить");
-        var dialog = new MessageDialogView { DataContext = dialogModel };
-        Render((FrameworkElement)dialog.Content, Path.Combine(output, "confirmation.png"), 520, 170);
-        var dialogButtons = Descendants<Button>((DependencyObject)dialog.Content).ToArray();
-        Check(dialogButtons.Single(button => Equals(button.Content, "Отмена")) is { IsDefault: true }, "Delete confirmation lost its safe default");
-        Check(!dialogButtons.Single(button => Equals(button.Content, "Удалить")).IsDefault, "Delete became the default action");
-        var modal = new KeepShell.ViewModels.ModalHostViewModel();
-        var confirmation = modal.ShowAsync(dialogModel);
-        dialogModel.TryAccept();
-        Check(!AwaitResult(confirmation), "Enter accepted a destructive confirmation");
     }
 
     private static void CheckIcon(string output)
@@ -748,7 +670,8 @@ internal static partial class Program
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new("pack://application:,,,/AIUpdater;component/Bootstrap/Resources.xaml") });
         KeepShell.Bootstrap.ISettingsStore settings = new KeepShell.Testing.MemorySettings();
         settings.SetValue(AIUpdater.Bootstrap.SettingsKeys.TranslationSelection, System.Text.Json.JsonSerializer.Serialize(new TranslationAgentSelection { Automatic = false }));
-        AIUpdater.Bootstrap.AppThemes.Initialize(settings);
+        CheckGalleryArguments();
+        AIUpdater.Bootstrap.AppThemes.Apply(settings);
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         CheckBindingSensor();
         using var bindingErrors = KeepShell.Bootstrap.BindingErrorSink.Attach();
@@ -820,7 +743,7 @@ internal static partial class Program
         Check(viewModel.Stages[3].CanUpdate, "Unsupported comparison blocked an explicit plugin update");
         Check(viewModel.Stages[3].CanSelectForUpdate && !viewModel.Stages[3].IsSelectedForUpdate, "Direct update was selected automatically");
         Check(viewModel.Stages[3].Status == "Обновляется напрямую" && viewModel.Stages[3].VersionDisplayText == "Плагинов: 2", "Direct update has no explanation");
-        Check(stage.VersionBrush == Brushes.LightSlateGray && stage.VersionTargetBrush == Brushes.Gold, "Update versions have ambiguous colors");
+        Check(stage.VersionSeverity == StatusSeverity.None && stage.VersionTargetSeverity == StatusSeverity.Warning, "Update versions have ambiguous colors");
         Await(viewModel.SelectOrCheckStageAsync(stage));
         Check(!stage.IsSelectedForUpdate, "Card click did not deselect an available update");
         Await(viewModel.SelectOrCheckStageAsync(stage));
@@ -850,7 +773,7 @@ internal static partial class Program
         var npmStage = viewModel.Stages[2];
         pluginRun = viewModel.CreateVendorRun("OpenAI", npmStage);
         viewModel.HandleOutputLine("[12:34:56] UI_RESULT {\"Stage\":\"Codex npm package\",\"Result\":\"ERROR\",\"Installed\":\"1.0.0\",\"Info\":\"Не удалось получить доступную версию\"}", false, pluginRun);
-        Check(npmStage.Status == "Ошибка проверки" && npmStage.StatusBrush == Brushes.LightCoral && npmStage.InstalledVersion == "1.0.0", "Check failure was confused with absence");
+        Check(npmStage.Status == "Ошибка проверки" && npmStage.Severity == StatusSeverity.Error && npmStage.InstalledVersion == "1.0.0", "Check failure was confused with absence");
         viewModel.Stages[6].SetCheckResult("NOT_INSTALLED");
         Check(viewModel.Stages[6].Status == "Не установлено" && !viewModel.Stages[6].CanUpdate, "Absent package still permits Update");
         var errorSummary = MainViewModel.CheckSummary([npmStage, viewModel.Stages[6]]);
@@ -877,7 +800,7 @@ internal static partial class Program
         viewModel.Stages[0].SetCheckResult("CURRENT", "26.1013.1");
         viewModel.Stages[4].SetCheckResult("NOT_INSTALLED");
         viewModel.Stages[9].SetCheckResult("DIRECT", "1.3.5");
-        Check(viewModel.Stages[9].VersionBrush == Brushes.LightSlateGray, "Uncompared version looks current");
+        Check(viewModel.Stages[9].VersionSeverity == StatusSeverity.None, "Uncompared version looks current");
         foreach (var vendor in viewModel.Vendors)
         {
             viewModel.RefreshVendorSummary(vendor);
@@ -966,8 +889,7 @@ internal static partial class Program
         Check(!viewModel.ShowActiveOnly, "The active filter hid results after the operation finished");
         File.Delete(Path.Combine(output, "wait"));
         File.WriteAllText(Path.Combine(output, "error-result"), "");
-        Await(viewModel.RunUpdaterAsync(stage, "Update", true));
-        Check(stage.Status == "Ошибка проверки" && viewModel.OverallStatusText.Contains("Ошибок проверки: 1"), "Check completion overwrote its failure result");
+        CheckOperationNotifications(shell, stage);
         File.Delete(Path.Combine(output, "error-result"));
         File.WriteAllText(calls, "");
         shell.Navigate(AIUpdater.Bootstrap.SectionKey.DotNet);
@@ -1024,6 +946,7 @@ internal static partial class Program
         var darkOutput = Path.Combine(Path.GetDirectoryName(output)!, "dark-controls");
         Directory.CreateDirectory(darkOutput);
         CheckStyles(darkOutput);
+        CheckAppearance(visualHost, window, shell, settings);
         Console.WriteLine("PASS: application control templates, checkbox states and accessible toggle, text menu, changelog layout, themed confirmation with safe default");
         CheckIcon(darkOutput);
         Console.WriteLine("PASS: packaged ICO sizes, transparency and nonempty frames");

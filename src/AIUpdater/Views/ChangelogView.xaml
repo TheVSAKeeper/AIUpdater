@@ -44,7 +44,7 @@
                 <Border Width="20"
                         Height="20"
                         CornerRadius="10"
-                        Background="#162820"
+                        Background="{DynamicResource Bg.SurfaceAlt}"
                         BorderBrush="{DynamicResource Border.Default}"
                         BorderThickness="1"
                         Margin="0,2,12,0"
@@ -186,7 +186,7 @@
                            TextTrimming="CharacterEllipsis"
                            Visibility="{Binding HasLoadStatus, Converter={StaticResource BoolVisibility}}" />
                 <Border Grid.Row="1"
-                        Background="#0A1410"
+                        Background="{DynamicResource Bg.Base}"
                         BorderBrush="{DynamicResource Border.Default}"
                         BorderThickness="1"
                         CornerRadius="8">
@@ -200,8 +200,8 @@
                                           ItemsSource="{Binding Releases}" />
                         </ScrollViewer>
                         <TextBox x:Name="ChangelogTextBox"
-                                 Background="#0C1712"
-                                 Foreground="#CCE4D6"
+                                 Background="{DynamicResource Bg.Base}"
+                                 Foreground="{DynamicResource Fg.Secondary}"
                                  BorderThickness="0"
                                  Padding="16"
                                  IsReadOnly="True"

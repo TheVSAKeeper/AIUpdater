@@ -58,7 +58,8 @@ public partial class App
                 return;
             }
             _settings = new SettingsStore(paths.SettingsFile);
-            AppThemes.Initialize(_settings);
+            AppThemes.Register();
+            AppThemes.Apply(_settings);
             _services = ConfigureServices(_settings, _logging, paths);
             _settings.WriteFailed += OnSettingsWriteFailed;
             var window = _services.GetRequiredService<MainWindow>();

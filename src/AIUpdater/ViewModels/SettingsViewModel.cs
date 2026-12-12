@@ -18,13 +18,15 @@ public sealed class SettingsViewModel : ObservableObject, IPageHeader
     public SettingsViewModel(
         ShellPreferences preferences,
         TranslationAgentViewModel agent,
+        ThemeSelectionViewModel theme,
         ISettingsStore settings,
         ILogger<SettingsViewModel>? logger = null)
     {
         Preferences = preferences;
         Agent = agent;
+        Theme = theme;
         _logger = logger ?? NullLogger<SettingsViewModel>.Instance;
-        Sections = new(new(AppearanceKey, "Внешний вид", PackIconLucideKind.Palette, "масштаб шрифт навигация обновления плитки"),
+        Sections = new(new(AppearanceKey, "Внешний вид", PackIconLucideKind.Palette, "тема масштаб шрифт навигация обновления плитки уведомления"),
             new(TranslationKey, "Перевод", PackIconLucideKind.Languages, "агент модель CLI рассуждения"));
         Sections.Restore(settings.GetStringValue(SettingsKeys.SettingsSection));
         Sections.PropertyChanged += (_, e) =>
@@ -34,8 +36,10 @@ public sealed class SettingsViewModel : ObservableObject, IPageHeader
         DiscardAgentChangesCommand = new RelayCommand(Agent.Reset);
         ResetAppearanceCommand = new RelayCommand(() =>
         {
+            Theme.Select(AppThemes.Key);
             Preferences.FontScale = FontScaleManager.DefaultScale;
             Preferences.ShowPageHeader = true;
+            Preferences.EnableToastNotifications = true;
             Preferences.NavCollapsed = false;
             Preferences.UseUpdateTiles = false;
             _logger.AppearanceResetToDefaults();
@@ -45,6 +49,7 @@ public sealed class SettingsViewModel : ObservableObject, IPageHeader
     public string PageTitle => "Настройки";
     public string PageDescription => "Внешний вид и обработка истории изменений";
     public ShellPreferences Preferences { get; }
+    public ThemeSelectionViewModel Theme { get; }
     public TranslationAgentViewModel Agent { get; }
     public SettingsSectionList Sections { get; }
     public IRelayCommand DiscardAgentChangesCommand { get; }

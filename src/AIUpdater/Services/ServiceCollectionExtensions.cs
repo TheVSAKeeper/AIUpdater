@@ -64,6 +64,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<LogsViewModel>();
         services.AddSingleton<ChangelogViewModel>();
         services.AddSingleton<ShellPreferences>();
+        services.AddSingleton<ThemeSelectionViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<MainWindow>();

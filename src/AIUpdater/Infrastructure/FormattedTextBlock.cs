@@ -60,13 +60,14 @@ public sealed class FormattedTextBlock : TextBlock
         {
             if (part.Length >= 2 && part.StartsWith('`') && part.EndsWith('`'))
             {
-                Inlines.Add(new Run(" " + part[1..^1] + " ")
+                var code = new Run(" " + part[1..^1] + " ")
                 {
                     FontFamily = new FontFamily("Cascadia Mono, Consolas"),
                     FontSize = Math.Max(11, fontSize - 1),
-                    Background = new SolidColorBrush(Color.FromRgb(22, 38, 30)),
-                    Foreground = new SolidColorBrush(Color.FromRgb(167, 232, 197)),
-                });
+                };
+                code.SetResourceReference(TextElement.BackgroundProperty, "Bg.SurfaceMute");
+                code.SetResourceReference(TextElement.ForegroundProperty, "Accent.Text");
+                Inlines.Add(code);
             }
             else if (part.Length > 0)
             {

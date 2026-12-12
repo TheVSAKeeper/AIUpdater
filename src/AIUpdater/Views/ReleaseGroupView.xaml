@@ -32,22 +32,22 @@
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
                         <Setter Property="Foreground"
-                                Value="#BAD0C3" />
+                                Value="{DynamicResource Fg.Secondary}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding Category}"
                                          Value="Added">
                                 <Setter Property="Foreground"
-                                        Value="#7FE2AE" />
+                                        Value="{DynamicResource State.SuccessText}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Category}"
                                          Value="Fixed">
                                 <Setter Property="Foreground"
-                                        Value="#93C5E2" />
+                                        Value="{DynamicResource State.InfoText}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Category}"
                                          Value="Security">
                                 <Setter Property="Foreground"
-                                        Value="#F8A5A5" />
+                                        Value="{DynamicResource State.ErrorText}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -79,7 +79,7 @@
                         <infra:FormattedTextBlock Grid.Column="1"
                                                   FormattedText="{Binding Mode=OneWay}"
                                                   FontSize="{Binding DataContext.BaseFontSize, RelativeSource={RelativeSource AncestorType=UserControl}, Mode=OneWay}"
-                                                  Foreground="#DAE8DF" />
+                                                  Foreground="{DynamicResource Fg.Primary}" />
                     </Grid>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>

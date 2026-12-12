@@ -1,12 +1,12 @@
 ﻿using AIUpdater.Bootstrap;
 using AIUpdater.Models;
+using KeepShell.ViewModels;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Windows;
-using System.Windows.Media;
 
 namespace AIUpdater.Services;
 
@@ -56,10 +56,6 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
     }
 
     public string LogDirectory { get; }
-
-    private static Brush AccentTextBrush =>
-        Application.Current?.TryFindResource("Accent.Text") as Brush
-        ?? new SolidColorBrush(Color.FromRgb(110, 231, 183));
 
     public static OperationState GetOperationState(string action, bool checkOnly) => action switch
     {
@@ -147,7 +143,7 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
         vendor.SetStatus(
             errors > 0 ? $"Ошибок: {errors}" : stopped > 0 ? "Остановлено" : updates > 0 ? $"Обновлений: {updates}" : "",
             UpdaterOutputParser.BuildCheckSummary(activeStages),
-            errors > 0 ? Brushes.LightCoral : updates > 0 ? Brushes.Gold : Brushes.LightSlateGray);
+            errors > 0 ? StatusSeverity.Error : updates > 0 ? StatusSeverity.Warning : StatusSeverity.None);
     }
 
     public string PrepareRun(
@@ -295,7 +291,7 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
             {
                 _logger.RunLogResetFailed(exception, vendor.LogPath);
             }
-            vendor.SetStatus("Ожидание", "Подготовка к запуску", Brushes.LightSlateGray);
+            vendor.SetStatus("Ожидание", "Подготовка к запуску", StatusSeverity.None);
         }
 
         try
@@ -403,7 +399,7 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
         var startedAt = Stopwatch.GetTimestamp();
         _logger.DotNetOperationStarting(operation.ActionScriptName, kindName, operation.Channel, operation.Version, operation.IncludePrerelease);
         requestedStage?.SetRunning(operationState);
-        vendorStatus.SetStatus(operationName, operation.DisplayLabel, AccentTextBrush);
+        vendorStatus.SetStatus(operationName, operation.DisplayLabel, StatusSeverity.Info);
         var run = new VendorRun(vendor, runStages)
         {
             ActiveStage = requestedStage,
@@ -479,7 +475,7 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
                     : successful
                         ? $"{operation.DisplayLabel}: завершено"
                         : "Завершено с ошибками" + (exitCode == 0 ? "" : $" (код {exitCode})"),
-                stopped ? Brushes.LightSlateGray : successful ? AccentTextBrush : Brushes.LightCoral);
+                stopped ? StatusSeverity.None : successful ? StatusSeverity.Success : StatusSeverity.Error);
             appendLine(vendorStatus.Detail, vendor);
             _logger.DotNetOperationFinished(operation.ActionScriptName, kindName, operation.Channel, exitCode, run.SawError, stopped, (long)Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds);
             try
@@ -511,7 +507,7 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
         var operationName = GetOperationName(operationState);
         var run = new VendorRun(vendor, runStages);
         var vendorStatus = vendors.First(item => item.Name == vendor);
-        vendorStatus.SetStatus(operationName, $"{operationName}: запуск", AccentTextBrush);
+        vendorStatus.SetStatus(operationName, $"{operationName}: запуск", StatusSeverity.Info);
         var temporaryLog = Path.Combine(Path.GetTempPath(), $"AIUpdater-{Guid.NewGuid():N}.log");
         var request = new UpdaterProcessRequest(
             ScriptPath,
@@ -590,7 +586,7 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
                     : successful
                         ? $"{operationName}: завершено"
                         : "Завершено с ошибками" + (exitCode == 0 ? "" : $" (код {exitCode})"),
-                stopped ? Brushes.LightSlateGray : successful ? AccentTextBrush : Brushes.LightCoral);
+                stopped ? StatusSeverity.None : successful ? StatusSeverity.Success : StatusSeverity.Error);
 
             if (checkOnly && successful)
             {
@@ -601,7 +597,7 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
                 vendorStatus.SetStatus(
                     errors ? "Ошибка проверки" : available ? "Есть обновления" : unknown ? "Проверено частично" : "Проверено",
                     UpdaterOutputParser.BuildCheckSummary(selected),
-                    errors ? Brushes.LightCoral : available ? Brushes.Gold : AccentTextBrush);
+                    errors ? StatusSeverity.Error : available ? StatusSeverity.Warning : StatusSeverity.Success);
             }
 
             appendLine(vendorStatus.Detail, vendor);

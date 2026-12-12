@@ -287,6 +287,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
         }
     }
 
+    internal bool LastRunHadErrors { get; private set; }
+
     public bool IsRunning
     {
         get;
@@ -430,14 +432,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
         }
         finally
         {
-            OverallStatusText = _executionService.FinishRun(
-                Stages, Vendors, _runStages, requestedStage, _action, _checkOnly, exitCode, sawError, _stopRequested, error => AppendLine(error));
-            IsRunning = false;
-            if (ReferenceEquals(_runCancellation, cts))
-            {
-                _runCancellation = null;
-            }
-            _runCompletion.TrySetResult();
+            FinishRun(requestedStage, exitCode, sawError, cts);
         }
 
         if (_changelogService is not null && !_stopRequested)
@@ -486,17 +481,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
         }
         finally
         {
-            OverallStatusText = _executionService.FinishRun(
-                Stages, Vendors, _runStages, dotNetStage, _action, false, exitCode, sawError, _stopRequested, error => AppendLine(error));
-            IsRunning = false;
-            if (ReferenceEquals(_runCancellation, cts))
-            {
-                _runCancellation = null;
-            }
-            _runCompletion.TrySetResult();
+            FinishRun(dotNetStage, exitCode, sawError, cts);
         }
 
         return exitCode == 0 && !sawError && !_stopRequested;
+    }
+
+    private void FinishRun(UpdateStage? stage, int exitCode, bool sawError, CancellationTokenSource cancellation)
+    {
+        OverallStatusText = _executionService.FinishRun(
+            Stages, Vendors, _runStages, stage, _action, _checkOnly, exitCode, sawError, _stopRequested, error => AppendLine(error));
+        LastRunHadErrors = !_stopRequested && (exitCode != 0 || sawError ||
+            _runStages.Any(item => item.OperationState == OperationState.Failed || (_checkOnly && item.PackageStatus == PackageStatus.CheckFailed)));
+        IsRunning = false;
+        if (ReferenceEquals(_runCancellation, cancellation)) _runCancellation = null;
+        _runCompletion?.TrySetResult();
     }
 
     public VendorRun CreateVendorRun(string vendor, params UpdateStage[] stages)

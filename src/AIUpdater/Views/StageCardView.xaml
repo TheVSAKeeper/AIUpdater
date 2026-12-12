@@ -1,6 +1,7 @@
 ﻿<UserControl x:Class="AIUpdater.Views.StageCardView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:keepshell="https://schemas.keepshell.dev/wpf"
              xmlns:models="clr-namespace:AIUpdater.Models"
              xmlns:views="clr-namespace:AIUpdater.Views"
              xmlns:icons="http://metro.mahapps.com/winfx/xaml/iconpacks">
@@ -158,7 +159,7 @@
                     </Style>
                 </StackPanel.Style>
                 <TextBlock Text="Доступно" Style="{StaticResource TileVersionLabel}" />
-                <TextBlock x:Name="AvailableVersionText" Text="{Binding AvailableVersionDisplayText}" Foreground="{Binding VersionTargetBrush}"
+                <TextBlock x:Name="AvailableVersionText" Text="{Binding AvailableVersionDisplayText}" keepshell:SeverityBrushBehavior.Foreground="{Binding VersionTargetSeverity}"
                            TextTrimming="CharacterEllipsis" ToolTip="{Binding ResultDescription}" />
             </StackPanel>
             <StackPanel VerticalAlignment="Center" ToolTip="{Binding ResultDescription}">
@@ -177,8 +178,8 @@
                     </Style>
                 </StackPanel.Style>
                 <DockPanel>
-                    <Ellipse DockPanel.Dock="Left" Fill="{Binding StatusBrush}" Width="5" Height="5" Margin="0,0,7,0" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <Ellipse DockPanel.Dock="Left" keepshell:SeverityBrushBehavior.Fill="{Binding Severity}" Width="5" Height="5" Margin="0,0,7,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Status}" keepshell:SeverityBrushBehavior.Foreground="{Binding Severity}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
                 <TextBlock x:Name="OperationDetailText" Text="{Binding DataContext.OperationDetail, RelativeSource={RelativeSource AncestorType=views:StageCardView}}"
                            Foreground="{DynamicResource Accent.Text}" FontSize="{DynamicResource Font.Size.XS}" Margin="12,2,0,0"

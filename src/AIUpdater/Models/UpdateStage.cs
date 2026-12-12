@@ -1,6 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
+using KeepShell.ViewModels;
 using System.Text.RegularExpressions;
-using System.Windows.Media;
 
 namespace AIUpdater.Models;
 
@@ -160,8 +160,8 @@ public sealed class UpdateStage : ObservableObject
 
     public string AvailableVersionDisplayText => AvailableVersion ?? (HasUpdate ? "Не сообщается" : "–");
 
-    public Brush VersionBrush => !IsDisabled && PackageStatus == PackageStatus.UpToDate ? Brushes.MediumAquamarine : Brushes.LightSlateGray;
-    public Brush VersionTargetBrush => !IsDisabled && HasUpdate ? Brushes.Gold : VersionBrush;
+    public StatusSeverity VersionSeverity => !IsDisabled && PackageStatus == PackageStatus.UpToDate ? StatusSeverity.Success : StatusSeverity.None;
+    public StatusSeverity VersionTargetSeverity => !IsDisabled && HasUpdate ? StatusSeverity.Warning : VersionSeverity;
     public string CardActionName => IsDisabled ? $"Отключено: {Name}" : CanSelectForUpdate ? $"Выбрать обновление: {Name}" : $"Проверить: {Name}";
 
     public string ResultDescription => (IsDisabled ? "Компонент отключён вручную\n" : "")
@@ -192,18 +192,18 @@ public sealed class UpdateStage : ObservableObject
         },
     };
 
-    public Brush StatusBrush => OperationState switch
+    public StatusSeverity Severity => OperationState switch
     {
-        OperationState.Failed => Brushes.LightCoral,
-        OperationState.Checking or OperationState.Installing or OperationState.Updating or OperationState.Uninstalling => Brushes.Aquamarine,
-        OperationState.Queued or OperationState.Stopped => Brushes.LightSlateGray,
-        _ when IsDisabled => Brushes.LightSlateGray,
+        OperationState.Failed => StatusSeverity.Error,
+        OperationState.Checking or OperationState.Installing or OperationState.Updating or OperationState.Uninstalling => StatusSeverity.Info,
+        OperationState.Queued or OperationState.Stopped => StatusSeverity.None,
+        _ when IsDisabled => StatusSeverity.None,
         _ => PackageStatus switch
         {
-            PackageStatus.UpdateAvailable => Brushes.Gold,
-            PackageStatus.UpToDate => Brushes.MediumAquamarine,
-            PackageStatus.CheckFailed => Brushes.LightCoral,
-            _ => Brushes.LightSlateGray,
+            PackageStatus.UpdateAvailable => StatusSeverity.Warning,
+            PackageStatus.UpToDate => StatusSeverity.Success,
+            PackageStatus.CheckFailed => StatusSeverity.Error,
+            _ => StatusSeverity.None,
         },
     };
 

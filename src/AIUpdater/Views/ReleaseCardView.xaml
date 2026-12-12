@@ -15,22 +15,22 @@
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Background"
-                                Value="#162E22" />
+                                Value="{DynamicResource State.SuccessSoft}" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding Kind}"
                                          Value="Available">
                                 <Setter Property="Background"
-                                        Value="#302712" />
+                                        Value="{DynamicResource State.WarningSoft}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Kind}"
                                          Value="Prerelease">
                                 <Setter Property="Background"
-                                        Value="#2B1F2E" />
+                                        Value="{DynamicResource State.InfoSoft}" />
                             </DataTrigger>
                             <DataTrigger Binding="{Binding Kind}"
                                          Value="Translated">
                                 <Setter Property="Background"
-                                        Value="#162A22" />
+                                        Value="{DynamicResource Accent.Soft}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
@@ -41,22 +41,22 @@
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Setter Property="Foreground"
-                                    Value="#7FE2AE" />
+                                    Value="{DynamicResource State.SuccessText}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Kind}"
                                              Value="Available">
                                     <Setter Property="Foreground"
-                                            Value="#FCD34D" />
+                                            Value="{DynamicResource State.WarningText}" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding Kind}"
                                              Value="Prerelease">
                                     <Setter Property="Foreground"
-                                            Value="#E5B8F4" />
+                                            Value="{DynamicResource State.InfoText}" />
                                 </DataTrigger>
                                 <DataTrigger Binding="{Binding Kind}"
                                              Value="Translated">
                                     <Setter Property="Foreground"
-                                            Value="#93C5AC" />
+                                            Value="{DynamicResource Accent.Text}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -69,7 +69,7 @@
         </DataTemplate>
     </UserControl.Resources>
     <Border Tag="{Binding ReleaseKey}"
-            Background="#101A14"
+            Background="{DynamicResource Bg.Surface}"
             BorderThickness="1"
             CornerRadius="8"
             Padding="16,12"
@@ -77,12 +77,12 @@
         <Border.Style>
             <Style TargetType="Border">
                 <Setter Property="BorderBrush"
-                        Value="#283E33" />
+                        Value="{DynamicResource Border.Subtle}" />
                 <Style.Triggers>
                     <DataTrigger Binding="{Binding IsLatest}"
                                  Value="True">
                         <Setter Property="BorderBrush"
-                                Value="#2A523D" />
+                                Value="{DynamicResource Border.Strong}" />
                     </DataTrigger>
                 </Style.Triggers>
             </Style>
@@ -168,27 +168,27 @@
                            TextWrapping="Wrap"
                            Margin="0,0,0,5" />
                 <ProgressBar Height="2"
-                             Background="#16261E"
-                             Foreground="{DynamicResource Accent.Primary}"
+                             Background="{DynamicResource Bg.SurfaceMute}"
+                             Foreground="{DynamicResource Accent.Text}"
                              BorderThickness="0"
                              IsIndeterminate="True" />
             </StackPanel>
             <TextBlock Text="{Binding TranslationErrorText}"
                        FontSize="{Binding MetaFontSize}"
-                       Foreground="#F8A5A5"
+                       Foreground="{DynamicResource State.ErrorText}"
                        Margin="0,6,0,2"
                        TextWrapping="Wrap"
                        Visibility="{Binding HasTranslationError, Converter={StaticResource BoolVisibility}}" />
             <StackPanel Margin="0,6,0,0"
                         Visibility="{Binding IsExpanded, Converter={StaticResource BoolVisibility}}">
-                <Border BorderBrush="#2E6248"
+                <Border BorderBrush="{DynamicResource Border.Strong}"
                         BorderThickness="2,0,0,0"
                         Padding="10,1,0,1"
                         Margin="0,4,0,6"
                         Visibility="{Binding HasSummary, Converter={StaticResource BoolVisibility}}">
                     <infra:FormattedTextBlock FormattedText="{Binding Summary, Mode=OneWay}"
                                               FontSize="{Binding SummaryFontSize, Mode=OneWay}"
-                                              Foreground="#C4DECF" />
+                                              Foreground="{DynamicResource Fg.Secondary}" />
                 </Border>
                 <ItemsControl ItemsSource="{Binding Groups}" />
             </StackPanel>

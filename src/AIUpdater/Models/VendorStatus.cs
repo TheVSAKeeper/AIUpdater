@@ -1,5 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
-using System.Windows.Media;
+using KeepShell.ViewModels;
 
 namespace AIUpdater.Models;
 
@@ -48,16 +48,16 @@ public sealed class VendorStatus(string name, string logPath) : ObservableObject
         set => SetProperty(ref field, value);
     } = "";
 
-    public Brush StatusBrush
+    public StatusSeverity Severity
     {
         get;
         private set => SetProperty(ref field, value);
-    } = Brushes.Gray;
+    }
 
-    public void SetStatus(string status, string detail, Brush brush)
+    public void SetStatus(string status, string detail, StatusSeverity severity)
     {
         Status = status;
         Detail = detail;
-        StatusBrush = brush;
+        Severity = severity;
     }
 }
