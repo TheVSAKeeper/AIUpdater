@@ -718,6 +718,7 @@ internal static partial class Program
         CheckGalleryArguments();
         AIUpdater.Bootstrap.AppThemes.Apply(settings);
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        Await(CheckDiscoveryOperations(output));
         CheckBindingSensor();
         using var bindingErrors = KeepShell.Bootstrap.BindingErrorSink.Attach();
         using var logging = KeepShell.Bootstrap.KeepShellLogging.Bootstrap(new() { LogsDirectory = Path.Combine(output, "diagnostics"), WriteToDebug = false });
