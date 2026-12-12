@@ -1,6 +1,8 @@
 ﻿using AIUpdater.Models.Discovery;
 using System.IO;
 using System.Text.Json;
+using Tomlyn;
+using Tomlyn.Model;
 
 namespace AIUpdater.Services.Discovery;
 
@@ -34,5 +36,15 @@ internal sealed class DiscoveryCollector(DiscoveryMachine machine, DiscoveryRequ
         using var stream = File.OpenRead(path);
         using var document = JsonDocument.Parse(stream);
         return document.RootElement.Clone();
+    }
+
+    internal static object? TomlValue(string path, params string[] keys)
+    {
+        object? value;
+        try { value = TomlSerializer.Deserialize<TomlTable>(File.ReadAllText(path)); }
+        catch (TomlException ex) { throw new InvalidDataException("Некорректный TOML.", ex); }
+        foreach (var key in keys)
+            if (value is not TomlTable table || !table.TryGetValue(key, out value)) return null;
+        return value;
     }
 }

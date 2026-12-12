@@ -94,9 +94,9 @@ internal static class ProjectDiagnostics
                 break;
             case "rust-toolchain.toml":
             case "rust-toolchain":
-                var channel = File.ReadLines(file).Select(line => Regex.Match(line, "^\\s*channel\\s*=\\s*['\"]([^'\"]+)"))
-                    .FirstOrDefault(candidate => candidate.Success)?.Groups[1].Value;
-                channel ??= name == "rust-toolchain" ? FirstLine(file) : "";
+                var channel = name == "rust-toolchain" ? FirstLine(file) : "";
+                if (channel == "" || channel.StartsWith('['))
+                    channel = DiscoveryCollector.TomlValue(file, "toolchain", "channel") as string ?? "";
                 if (Regex.IsMatch(channel, @"^(?:stable|beta|nightly(?:-\d{4}-\d{2}-\d{2})?|\d+\.\d+(?:\.\d+)?)\z"))
                     Match(data, file, "Rust", channel, "rust:");
                 break;
@@ -132,13 +132,14 @@ internal static class ProjectDiagnostics
         {
             Link(data, item, file, requirement);
             if (item.Comparison == VersionComparison.Update && Fits(item, item.Available) == false)
-                Warn(data, item.Id, item.Location, $"Выпуск {item.Available} не удовлетворяет требованию проекта · {file}");
+                Warn(data, item.Id, item.Location, $"Выпуск {item.Available} не подходит. Требуется {requirement} · {file}");
         }
         var alternate = matches.FirstOrDefault();
         if (active == null || Fits(active, active.Version) != true)
         {
-            var reason = active == null ? "Активная версия не определена." : $"Версия по умолчанию {active.Version} не подходит.";
-            Conflict(data, file, name, requirement, active, alternate, reason);
+            var reason = active == null ? $"Требуется {requirement}. Активная версия не определена."
+                : $"Требуется {requirement}. По умолчанию выбрана {active.Version}.";
+            Conflict(data, file, name, active, alternate, reason);
         }
     }
 
@@ -173,9 +174,9 @@ internal static class ProjectDiagnostics
         foreach (var host in matches) Link(data, host, file, requested);
         if (active != null && Supports(active)) return;
         var reason = roll == "disable"
-            ? "Проект требует точную версию SDK. В основном хосте её нет."
-            : "Для основного хоста не найден стабильный SDK, подходящий по правилам global.json.";
-        Conflict(data, file, ".NET SDK", requested, active, matches.FirstOrDefault(), reason);
+            ? $"Основной хост не содержит требуемый SDK {requested}."
+            : $"В основном хосте нет стабильного SDK, подходящего для {requested} по правилам global.json.";
+        Conflict(data, file, ".NET SDK", active, matches.FirstOrDefault(), reason);
     }
 
     private static void Link(DiscoveryCollector data, DiscoveredComponent item, string file, string version)
@@ -191,18 +192,19 @@ internal static class ProjectDiagnostics
             data.Items[index] = data.Items[index] with { Problems = [.. data.Items[index].Problems, warning], Target = null };
     }
 
-    private static void Conflict(DiscoveryCollector data, string file, string name, string requirement,
+    private static void Conflict(DiscoveryCollector data, string file, string name,
         DiscoveredComponent? active, DiscoveredComponent? alternate, string reason)
     {
-        if (active != null) Warn(data, active.Id, active.Location, reason + " " + file);
         var solution = alternate == null ? "Подходящая установка не найдена среди проверенных."
             : "Подходящий путь · " + alternate.Location;
+        var hint = alternate is { Version.Length: > 0 } ? $"Подходит установленная версия {alternate.Version}." : solution;
+        if (active != null) Warn(data, active.Id, active.Location, $"{reason} {hint} · {file}");
         var project = Path.GetFileName(Path.GetDirectoryName(file));
         data.Items.Add(new("project:" + file, name + " · " + project, ComponentGroup.Diagnostics,
             active?.Version ?? "", file, "Требования проекта")
         {
             Problems = [reason],
-            Notes = ["Требуется · " + requirement, solution],
+            Notes = [solution],
             Dependencies = active == null ? [] : ["По умолчанию · " + active.Location],
             Guidance = "Проверьте выбор версии в папке проекта. Автоматического переключения нет.",
         });

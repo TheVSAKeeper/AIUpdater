@@ -2,6 +2,7 @@
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
+using Tomlyn.Model;
 
 namespace AIUpdater.Services.Discovery;
 
@@ -113,16 +114,39 @@ internal static class PythonSource
             .Where(name => File.Exists(Path.Combine(bin, name + ".exe")))) };
         if (copies.Length > 0) notes.Add("Другие команды hf · " + string.Join(" · ", copies));
         var receipt = Path.Combine(tool, "uv-receipt.toml");
-        if (File.Exists(receipt) && File.ReadLines(receipt).Any(line => line.Contains("specifier = \"==", StringComparison.Ordinal)))
-            notes.Add("В установке закреплена версия пакета. Проверьте ограничение перед обновлением.");
+        var pin = "";
+        if (File.Exists(receipt))
+        {
+            try { pin = ReadHubPin(receipt); }
+            catch (Exception ex) when (DiscoveryMachine.ReadError(ex))
+            {
+                problems.Add("Не удалось проверить ограничения версии в uv-receipt.toml.");
+            }
+        }
+        if (pin != "") notes.Add($"В параметрах uv закреплена версия {pin}.");
         data.Items.Add(new("cli:huggingface", "Hugging Face", ComponentGroup.Applications, version, tool, "uv tool · huggingface-hub")
         {
+            PinnedVersion = pin,
             Command = command,
             IsActive = linked && DiscoveryMachine.SamePath(command, wrapper),
             Notes = notes.ToArray(),
             Problems = problems.ToArray(),
             Guidance = "Управляйте пакетом huggingface-hub через uv tool. Все его команды относятся к одной установке.",
         });
+    }
+
+    private static string ReadHubPin(string receipt)
+    {
+        if (DiscoveryCollector.TomlValue(receipt, "tool", "requirements") is not TomlArray requirements) return "";
+        foreach (var requirement in requirements.OfType<TomlTable>())
+        {
+            if (!requirement.TryGetValue("name", out var package) || package is not string name ||
+                !name.Replace('_', '-').Equals("huggingface-hub", StringComparison.OrdinalIgnoreCase) ||
+                !requirement.TryGetValue("specifier", out var value) || value is not string constraint) continue;
+            var match = Regex.Match(constraint, @"^\s*==\s*([0-9][0-9A-Za-z._+-]*)\s*\z");
+            if (match.Success) return match.Groups[1].Value;
+        }
+        return "";
     }
 
     internal static void LinkEnvironment(DiscoveryCollector data, string config, string owner)

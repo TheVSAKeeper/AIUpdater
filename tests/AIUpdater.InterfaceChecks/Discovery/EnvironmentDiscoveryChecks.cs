@@ -44,7 +44,7 @@ internal static partial class Program
         WriteFixture(Path.Combine(rust, @"stable-x86_64-pc-windows-msvc\bin\rustc.exe"));
         WriteFixture(Path.Combine(rust, @"stable-x86_64-pc-windows-msvc\lib\rustlib\multirust-channel-manifest.toml"),
             "[pkg.rust]\nversion = \"other\"\n[pkg.rustc]\nversion = \"1.99.1 (commit 2026-10-13)\"");
-        WriteFixture(Path.Combine(machine.Profile, @".rustup\settings.toml"), "default_toolchain = \"stable-x86_64-pc-windows-msvc\"");
+        WriteFixture(Path.Combine(machine.Profile, @".rustup\settings.toml"), "default_toolchain = 'stable-x86_64-pc-windows-msvc'");
         DiscoveryCollector Collect(DiscoveryMachine source)
         {
             var data = new DiscoveryCollector(source, new(null, []), default);
@@ -67,6 +67,28 @@ internal static partial class Program
             items.Single(x => x.Version == "3.12.15") is { IsActive: false, Dependencies.Length: 0 },
             "Python commands and environments attached to the wrong patch");
         Check(items.Single(x => x.Id.StartsWith("rust:")) is { Version: "1.99.1", IsActive: true }, "Rust default and build were lost");
+        var metadata = new DiscoveryMetadata(new StubChangelogContentFetcher(new Dictionary<string, string>
+        {
+            [DiscoveryMetadata.Hub] = """{"info":{"name":"huggingface_hub","version":"2.7.0"}}""",
+        }));
+        foreach (var (receipt, pinned) in new[]
+        {
+            ("[{name='huggingface_hub', specifier='==1.22.0'}]", true),
+            ("[{name='another', specifier='==2.0.0'}, {name='huggingface-hub'}]", false),
+            ("[{name='huggingface-hub', specifier='>=1.0'}]", false),
+        })
+        {
+            WriteFixture(Path.Combine(hub, "uv-receipt.toml"), "[tool]\nrequirements = " + receipt);
+            var selection = new DiscoveryCollector(machine, new(["cli:huggingface"], []), default);
+            PythonSource.Collect(selection);
+            metadata.EnrichAsync(selection, new DateOnly(2026, 12, 12)).GetAwaiter().GetResult();
+            var item = selection.Items.Single(x => x.Id == "cli:huggingface");
+            Check(item.Comparison == VersionComparison.Update && item.Problems.Any(x => x.Contains("1.22.0")) == pinned,
+                "The Hugging Face version pin was hidden or attributed to a different requirement");
+        }
+        WriteFixture(Path.Combine(hub, "uv-receipt.toml"), "[tool]\nrequirements = [");
+        Check(Collect(machine).Items.Single(x => x.Id == "cli:huggingface") is { Version: "1.22.0", Problems.Length: > 0 },
+            "Malformed receipt hid the installed package or its unreadable requirement");
         File.Delete(interpreter);
         WriteFixture(Path.Combine(npm, @"node_modules\corrupt\package.json"), "{");
         WriteFixture(Path.Combine(jules, "package.json"), """{"name":"@google/jules","version":"1.0.0","bin":{"jules":"../../../jules.cmd"}}""");

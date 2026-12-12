@@ -64,6 +64,12 @@
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.15"
         }
       },
+      "Tomlyn": {
+        "type": "Direct",
+        "requested": "[2.11.1, )",
+        "resolved": "2.11.1",
+        "contentHash": "ePC5kPidQngNoOi7jCDeRo5hbXS5uV3o4CAzz5QaxkDo1IhgM0QtGinuI03tqj8/Dl/FigRG4gRiatUsV3pcrA=="
+      },
       "KeepShell.Localization": {
         "type": "Transitive",
         "resolved": "0.1.581",
@@ -218,11 +224,6 @@
         "dependencies": {
           "Serilog": "4.2.0"
         }
-      },
-      "Tomlyn": {
-        "type": "Transitive",
-        "resolved": "2.11.1",
-        "contentHash": "ePC5kPidQngNoOi7jCDeRo5hbXS5uV3o4CAzz5QaxkDo1IhgM0QtGinuI03tqj8/Dl/FigRG4gRiatUsV3pcrA=="
       }
     }
   }

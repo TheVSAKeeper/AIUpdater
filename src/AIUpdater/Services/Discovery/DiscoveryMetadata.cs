@@ -72,10 +72,14 @@ internal sealed class DiscoveryMetadata(IChangelogContentFetcher fetcher)
                         Rust => "Стабильный канал Rust.",
                         _ => "Источник версии · " + source.Name,
                     };
+                    var comparison = ComponentVersions.Compare(item.Version, version);
                     data.Items[index] = item with
                     {
                         Available = version,
-                        Comparison = ComponentVersions.Compare(item.Version, version),
+                        Comparison = comparison,
+                        Problems = item.PinnedVersion != "" && comparison == VersionComparison.Update && item.PinnedVersion != version
+                            ? [.. item.Problems, $"В uv закреплена версия {item.PinnedVersion}. Проверьте это ограничение перед переходом на {version}."]
+                            : item.Problems,
                         Notes = [.. item.Notes, note],
                     };
                 }

@@ -305,7 +305,8 @@
           "KeepShell.Agents": "[0.1.581, )",
           "KeepShell.Automation": "[0.1.581, )",
           "KeepShell.Updates": "[0.1.581, )",
-          "Microsoft.Extensions.DependencyInjection": "[10.0.15, )"
+          "Microsoft.Extensions.DependencyInjection": "[10.0.15, )",
+          "Tomlyn": "[2.11.1, )"
         }
       }
     }

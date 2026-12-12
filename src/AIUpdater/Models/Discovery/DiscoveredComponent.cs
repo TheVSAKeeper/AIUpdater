@@ -42,6 +42,7 @@ public sealed record DiscoveredComponent(
 
     internal WinGetTarget? Target { get; init; }
     internal string[] SdkVersions { get; init; } = [];
+    internal string PinnedVersion { get; init; } = "";
 
     internal static bool SupportsWatch(string id) =>
         !id.StartsWith("retired:", StringComparison.OrdinalIgnoreCase) && !id.Equals("cli:jules", StringComparison.OrdinalIgnoreCase);

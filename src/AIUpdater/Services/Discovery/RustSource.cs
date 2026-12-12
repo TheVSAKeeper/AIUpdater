@@ -12,9 +12,9 @@ internal static class RustSource
         var machine = data.Machine;
         var home = machine.Variable("RUSTUP_HOME", Path.Combine(machine.Profile, ".rustup"));
         var settings = Path.Combine(home, "settings.toml");
-        var selected = File.Exists(settings)
-            ? File.ReadLines(settings).Select(line => Regex.Match(line, "^default_toolchain\\s*=\\s*\"([^\"]+)\""))
-                .FirstOrDefault(m => m.Success)?.Groups[1].Value : null;
+        string? selected = null;
+        if (File.Exists(settings))
+            data.TryRead("Выбор rustup", () => selected = DiscoveryCollector.TomlValue(settings, "default_toolchain") as string);
         var command = machine.Resolve("rustc").FirstOrDefault() ?? "";
         var proxy = Path.Combine(machine.Variable("CARGO_HOME", Path.Combine(machine.Profile, ".cargo")), @"bin\rustc.exe");
         foreach (var folder in DiscoveryCollector.Directories(Path.Combine(home, "toolchains")))
