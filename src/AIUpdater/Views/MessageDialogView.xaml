@@ -10,7 +10,7 @@
         <StackPanel>
             <TextBlock Text="{Binding Title}" Style="{DynamicResource TextBlock.Heading}" />
             <ScrollViewer MaxHeight="340" VerticalScrollBarVisibility="Auto" Margin="0,16,0,24">
-                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Foreground="{DynamicResource Fg.Primary}" />
             </ScrollViewer>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button x:Name="CancelButton" Content="Отмена" Command="{Binding CancelCommand}" IsDefault="True"

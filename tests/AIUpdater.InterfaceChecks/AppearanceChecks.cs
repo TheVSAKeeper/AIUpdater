@@ -110,6 +110,11 @@ internal static partial class Program
         }
     }
 
+    private sealed class PressedCheckBox : CheckBox
+    {
+        public void Press() => IsPressed = true;
+    }
+
     private static void CheckStyles(string output)
     {
         foreach (var type in new[] { typeof(Button), typeof(CheckBox), typeof(TextBox), typeof(ComboBox), typeof(ComboBoxItem), typeof(ToolTip), typeof(ContextMenu), typeof(MenuItem), typeof(Separator), typeof(GridSplitter), typeof(TabControl), typeof(TabItem), typeof(ListBox), typeof(ListBoxItem), typeof(ScrollViewer), typeof(ScrollBar), typeof(ProgressBar) })
@@ -131,6 +136,7 @@ internal static partial class Program
             new CheckBox { Content = "Выбрано", IsChecked = true },
             new CheckBox { Content = "Недоступно", IsEnabled = false },
             new CheckBox { Content = "Выбрано, недоступно", IsChecked = true, IsEnabled = false },
+            new CheckBox { Content = "Частично выбрано", IsThreeState = true, IsChecked = null },
         };
 
         foreach (var box in boxes)
@@ -139,6 +145,9 @@ internal static partial class Program
             samples.Children.Add(box);
         }
 
+        var pressed = new PressedCheckBox { Style = (Style)Application.Current.FindResource("CheckBox.Default"), Content = "Нажатие", IsChecked = true };
+        samples.Children.Add(pressed);
+        pressed.Press();
         var text = new TextBox { IsReadOnly = true, Text = "Тёмное текстовое поле с выделением и меню копирования", Padding = new(10), Margin = new(0, 12, 0, 0) };
         samples.Children.Add(text);
         var gallery = new Border { Background = (Brush)Application.Current.FindResource("Bg.Base"), Padding = new(20), Child = samples };
@@ -149,6 +158,26 @@ internal static partial class Program
         Check(checkedBorder.Background == Application.Current.FindResource("Accent.Primary"), "Checked checkbox has no accent fill");
         Check(((UIElement)boxes[1].Template.FindName("CheckMark", boxes[1])).Visibility == Visibility.Visible, "Checked glyph is missing");
         Check(boxes[2].Opacity < boxes[0].Opacity, "Disabled checkbox looks active");
+        var partial = boxes[4];
+        var line = (Border)partial.Template.FindName("PartialMark", partial);
+        var tick = (System.Windows.Shapes.Path)boxes[1].Template.FindName("CheckMark", boxes[1]);
+        Check(line is { Visibility: Visibility.Visible } && line.Background == Application.Current.FindResource("Fg.OnAccent") && tick.Stroke == line.Background,
+            "The indeterminate glyph and the check mark must use the dark foreground on green");
+        Check(((UIElement)partial.Template.FindName("CheckMark", partial)).Visibility == Visibility.Collapsed
+            && boxes.Take(4).All(box => ((UIElement)box.Template.FindName("PartialMark", box)).Visibility == Visibility.Collapsed),
+            "Partial selection looks like a binary checkbox");
+        Check(((Border)pressed.Template.FindName("Box", pressed)).RenderTransform.Value.M11 < 1d, "Pressed state was lost");
+        foreach (var (property, resource) in new[] { (UIElement.IsMouseOverProperty, "Accent.Text"), (UIElement.IsKeyboardFocusWithinProperty, "Accent.Focus") })
+        {
+            var trigger = partial.Template.Triggers.OfType<Trigger>().Single(item => item.Property == property);
+            var setter = trigger.Setters.OfType<Setter>().Single(item => item.TargetName == "Box" && item.Property == Border.BorderBrushProperty);
+            Check(((DynamicResourceExtension)setter.Value).ResourceKey.Equals(resource)
+                && Application.Current.FindResource(resource) is SolidColorBrush, "Missing checkbox hover or focus cue");
+        }
+        var triState = (IToggleProvider)new CheckBoxAutomationPeer(partial).GetPattern(PatternInterface.Toggle)!;
+        Check(triState.ToggleState == System.Windows.Automation.ToggleState.Indeterminate, "Accessibility state did not match partial selection");
+        triState.Toggle();
+        Check(partial.IsChecked == false, "Indeterminate checkbox did not toggle off");
         var toggle = (IToggleProvider)new CheckBoxAutomationPeer(boxes[0]).GetPattern(PatternInterface.Toggle)!;
         toggle.Toggle();
         Check(boxes[0].IsChecked == true, "Custom checkbox broke the standard toggle action");
@@ -178,6 +207,9 @@ internal static partial class Program
         var dialogModel = new MessageDialogViewModel("Удаление компонента", "Удалить выбранный компонент?", true, "Удалить");
         var dialog = new MessageDialogView { DataContext = dialogModel };
         Render((FrameworkElement)dialog.Content, Path.Combine(output, "confirmation.png"), 520, 170);
+        Check(Descendants<TextBlock>((DependencyObject)dialog.Content).Single(block => block.Text == dialogModel.Message)
+                .Foreground == Application.Current.FindResource("Fg.Primary"),
+            "The confirmation message must remain legible outside the shell");
         var dialogButtons = Descendants<Button>((DependencyObject)dialog.Content).ToArray();
         Check(dialogButtons.Single(button => Equals(button.Content, "Отмена")) is { IsDefault: true }, "Delete confirmation lost its safe default");
         Check(!dialogButtons.Single(button => Equals(button.Content, "Удалить")).IsDefault, "Delete became the default action");
