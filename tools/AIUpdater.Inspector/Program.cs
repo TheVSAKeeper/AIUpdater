@@ -21,19 +21,41 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args is not ["--serve" or "--test", var output] || string.IsNullOrWhiteSpace(output))
-        {
-            Console.Error.WriteLine("Укажите режим --serve или --test и каталог для снимков.");
-            return 2;
-        }
-
-        var test = args[0] == "--test";
-        var paths = new AppPaths(Path.Combine(Path.GetFullPath(output), Guid.NewGuid().ToString("N")), AppContext.BaseDirectory);
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Resources.MergedDictionaries.Add(new ResourceDictionary
         {
             Source = new Uri("pack://application:,,,/AIUpdater;component/Bootstrap/Resources.xaml"),
         });
+        app.Startup += async (_, _) =>
+        {
+            try
+            {
+                if (args is ["--gallery", .. var options])
+                {
+                    app.Shutdown(await GalleryHost.RunAsync(options));
+                    return;
+                }
+                if (args is not ["--serve" or "--test", var output] || string.IsNullOrWhiteSpace(output))
+                {
+                    Console.Error.WriteLine("Укажите --gallery, --serve или --test и каталог для снимков.");
+                    app.Shutdown(2);
+                    return;
+                }
+                await RunMcpAsync(app, args[0] == "--test", output);
+                app.Shutdown(0);
+            }
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine($"Ошибка инспектора. {exception.Message}");
+                app.Shutdown(1);
+            }
+        };
+        return app.Run();
+    }
+
+    private static async Task RunMcpAsync(Application app, bool test, string output)
+    {
+        var paths = new AppPaths(Path.Combine(Path.GetFullPath(output), Guid.NewGuid().ToString("N")), AppContext.BaseDirectory);
         ISettingsStore settings = new MemorySettings();
         settings.SetValue(SettingsKeys.TranslationSelection, JsonSerializer.Serialize(new TranslationAgentSelection { Automatic = false }));
         AppThemes.Register();
@@ -53,20 +75,7 @@ internal static class Program
             });
         });
 
-        app.Startup += async (_, _) =>
-        {
-            try
-            {
-                await RunAsync(app, services, test, paths, errors);
-                app.Shutdown(0);
-            }
-            catch (Exception exception)
-            {
-                Console.Error.WriteLine($"Не удалось запустить проверку MCP. {exception.Message}");
-                app.Shutdown(1);
-            }
-        };
-        return app.Run();
+        await RunAsync(app, services, test, paths, errors);
     }
 
     private static async Task RunAsync(Application app, IServiceProvider services, bool test, AppPaths paths, BindingErrorSink errors)
@@ -103,7 +112,9 @@ internal static class Program
             if (test)
             {
                 visualHost!.Settle();
-                ViewCapture.Save(window, Path.Combine(paths.DataDirectory, "inspector.png"));
+                var screenshot = Path.Combine(paths.DataDirectory, "inspector.png");
+                ViewCapture.Save(window, screenshot);
+                Console.WriteLine(screenshot);
                 await McpChecks.RunAsync(new Uri(server.Endpoint!), preferences.EffectiveToken);
                 var releases = services.GetRequiredService<ApplicationUpdateViewModel>();
                 await releases.CheckCommand.ExecuteAsync(null);
