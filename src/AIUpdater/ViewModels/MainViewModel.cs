@@ -465,7 +465,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
                 try { watched = await watchRun; }
                 catch (Exception ex)
                 {
-                    _logger.LogWarning("Monitored discovery failed ({ErrorType})", ex.GetType().Name);
+                    _logger.DiscoveryFailed("общая проверка", ex.GetType().Name);
                     watched = new("Не удалось проверить компоненты под контролем.", true);
                 }
                 AppendLine(watched.Summary);

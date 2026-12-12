@@ -1,8 +1,9 @@
 ﻿using AIUpdater.Models.Discovery;
+using AIUpdater.Bootstrap;
 using AIUpdater.Services.Discovery;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.Logging;
 using System.ComponentModel;
+using System.Diagnostics;
 
 namespace AIUpdater.ViewModels.Discovery;
 
@@ -122,6 +123,9 @@ public sealed partial class DiscoveryViewModel
         DiscoveredComponent? change = null, bool remove = false)
     {
         if (IsBusy) return new("Проверка обнаруженных компонентов уже выполняется.", true);
+        var started = Stopwatch.GetTimestamp();
+        var action = change != null ? remove ? "удаление" : "обновление" :
+            ids == null ? "полный поиск" : "выборочная проверка";
         using var source = _cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         _finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
         IsBusy = true;
@@ -138,7 +142,7 @@ public sealed partial class DiscoveryViewModel
                 try { await _scanner.ChangeAsync(change, remove, source.Token); }
                 catch (Exception ex) when (ExpectedFailure(ex))
                 {
-                    _logger.LogWarning("WinGet action not confirmed ({ErrorType}, removal={Removal})", ex.GetType().Name, remove);
+                    _logger.DiscoveryChangeFailed(action, ex.GetType().Name);
                     actionError = ex is InvalidOperationException
                         ? "Установка изменилась. Проверьте новые сведения перед повтором."
                         : "WinGet не подтвердил действие. Проверьте состояние установки.";
@@ -161,7 +165,7 @@ public sealed partial class DiscoveryViewModel
             try { _history = await Task.Run(() => _store.Save(snapshot, request, watched, source.Token, _history), source.Token); }
             catch (Exception ex) when (DiscoveryMachine.ReadError(ex))
             {
-                _logger.LogWarning("Discovery history not saved ({ErrorType})", ex.GetType().Name);
+                _logger.DiscoveryHistorySaveFailed(ex.GetType().Name);
                 _history = _history.Merge(snapshot, request, watched);
                 saved = false;
             }
@@ -191,18 +195,20 @@ public sealed partial class DiscoveryViewModel
             if (snapshot.Issues.Length > 0) summary += " Проверка неполная. Подробности в истории.";
             if (!saved) summary += " Историю сохранить не удалось.";
             Notice = summary;
-            _logger.LogInformation("Discovery finished with {ItemCount} entries, {UpdateCount} available, {IssueCount} incomplete sources",
-                snapshot.Items.Length, matched, snapshot.Issues.Length);
-            return new(summary, actionError != null || !saved || snapshot.Issues.Length > 0);
+            var failed = actionError != null || !saved || snapshot.Issues.Length > 0;
+            _logger.DiscoveryCompleted(action, (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, snapshot.Items.Length,
+                matched, snapshot.Items.Count(x => x.Problems.Length > 0), snapshot.Issues.Length, failed);
+            return new(summary, failed);
         }
         catch (OperationCanceledException) when (source.IsCancellationRequested)
         {
+            _logger.DiscoveryCancelled((long)Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             Notice = "Проверка остановлена. Сохранены предыдущие результаты.";
             return new(Notice, false);
         }
         catch (Exception ex) when (ExpectedFailure(ex))
         {
-            _logger.LogWarning("Discovery failed ({ErrorType})", ex.GetType().Name);
+            _logger.DiscoveryFailed(action, ex.GetType().Name);
             Notice = change == null ? "Не удалось завершить поиск. Проверьте источники и повторите попытку."
                 : "Не удалось проверить результат действия. Повторите поиск.";
             return new(Notice, true);

@@ -280,4 +280,23 @@ internal static partial class AppLog
 
     [LoggerMessage(EventId = 1730, Level = LogLevel.Warning, Message = "Не удалось проверить версию AI Updater")]
     public static partial void ApplicationReleaseCheckFailed(this ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 1800, Level = LogLevel.Information, Message = "Обнаружение компонентов, действие {Action} за {ElapsedMs} мс. Записей {ItemCount}, обновлений {UpdateCount}, предупреждений {WarningCount}, ошибок источников {IssueCount}. Есть ошибки {SawError}")]
+    public static partial void DiscoveryCompleted(this ILogger logger, string action, long elapsedMs, int itemCount,
+        int updateCount, int warningCount, int issueCount, bool sawError);
+
+    [LoggerMessage(EventId = 1801, Level = LogLevel.Information, Message = "Проверка обнаруженных компонентов остановлена через {ElapsedMs} мс")]
+    public static partial void DiscoveryCancelled(this ILogger logger, long elapsedMs);
+
+    [LoggerMessage(EventId = 1802, Level = LogLevel.Warning, Message = "Не удалось завершить обнаружение компонентов, действие {Action}, причина {ErrorType}")]
+    public static partial void DiscoveryFailed(this ILogger logger, string action, string errorType);
+
+    [LoggerMessage(EventId = 1803, Level = LogLevel.Warning, Message = "WinGet не подтвердил действие {Action}, причина {ErrorType}")]
+    public static partial void DiscoveryChangeFailed(this ILogger logger, string action, string errorType);
+
+    [LoggerMessage(EventId = 1804, Level = LogLevel.Warning, Message = "Не удалось прочитать историю обнаружения, причина {ErrorType}")]
+    public static partial void DiscoveryHistoryLoadFailed(this ILogger logger, string errorType);
+
+    [LoggerMessage(EventId = 1805, Level = LogLevel.Warning, Message = "Не удалось сохранить историю обнаружения, причина {ErrorType}")]
+    public static partial void DiscoveryHistorySaveFailed(this ILogger logger, string errorType);
 }

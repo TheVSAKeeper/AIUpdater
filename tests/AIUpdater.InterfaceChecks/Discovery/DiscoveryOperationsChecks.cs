@@ -8,6 +8,7 @@ using AIUpdater.ViewModels.Discovery;
 using KeepShell.Bootstrap;
 using KeepShell.Services.Platform;
 using KeepShell.Testing;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.IO;
 
@@ -97,13 +98,25 @@ internal static partial class Program
         public void ShowMessage(string message, string title) { }
     }
 
+    private sealed class DiscoveryLogger : ILogger<DiscoveryViewModel>
+    {
+        public List<(int Id, string Message, Dictionary<string, object?> Fields)> Entries { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel level, EventId id, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (state is IEnumerable<KeyValuePair<string, object?>> fields)
+                Entries.Add((id.Id, formatter(state, exception), fields.ToDictionary()));
+        }
+    }
+
     private static async Task CheckDiscoveryOperations(string output)
     {
         var path = Path.Combine(output, "controls-" + Guid.NewGuid().ToString("N"));
         var fixture = new DiscoveryFixture { Folder = output, UvLocation = Path.Combine(path, "uv.exe") };
         var settings = new MemorySettings();
-        DiscoveryViewModel Create() => new(fixture, new(new AppPaths(path, path)), settings, fixture, fixture, fixture,
-            NullLogger<DiscoveryViewModel>.Instance);
+        var logger = new DiscoveryLogger();
+        DiscoveryViewModel Create() => new(fixture, new(new AppPaths(path, path)), settings, fixture, fixture, fixture, logger);
         var vm = Create();
         await vm.EnsureLoadedAsync();
         Check(!vm.HasRows && fixture.Requests.Count == 0 && !vm.CheckWatchedCommand.CanExecute(null), "Opening discovery ran an unsolicited scan");
@@ -188,6 +201,12 @@ internal static partial class Program
         fixture.FailScan = true;
         await vm.ScanCommand.ExecuteAsync(null);
         Check(vm.Notice.Contains("Не удалось") && !vm.IsBusy && vm.Rows.Length > 0, "A scan failure discarded results");
+        var events = logger.Entries;
+        Check(events[0].Id == 1800 && events[0].Fields["ItemCount"] is 10 && events[0].Fields["ElapsedMs"] is long &&
+            events.Any(x => x.Id == 1800 && x.Fields["SawError"] is true && x.Fields["IssueCount"] is 1) &&
+            events.Any(x => x.Id == 1803) && events[^2].Id == 1801 && events[^1].Id == 1802 &&
+            !events.Any(x => x.Message.Contains(path) || x.Message.Contains(@"C:\Tools") || x.Message.Contains("fixture")),
+            "Discovery diagnostics disclosed private input or lost error, duration or cancellation information");
         Console.WriteLine("PASS: discovery actions, opt-in and undo, stale cache, post-check, no-op update, safe cancel and unchanged failures");
     }
 }

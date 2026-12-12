@@ -1,4 +1,5 @@
 ﻿using AIUpdater.Models.Discovery;
+using AIUpdater.Bootstrap;
 using AIUpdater.Services;
 using AIUpdater.Services.Discovery;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -134,7 +135,7 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IPageHeader, 
         }
         catch (Exception ex) when (DiscoveryMachine.ReadError(ex))
         {
-            _logger.LogWarning("Discovery history could not be opened ({ErrorType})", ex.GetType().Name);
+            _logger.DiscoveryHistoryLoadFailed(ex.GetType().Name);
             Notice = "Не удалось открыть историю. Повторите поиск.";
             Rebuild();
         }
