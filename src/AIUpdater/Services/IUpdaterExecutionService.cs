@@ -35,7 +35,7 @@ public interface IUpdaterExecutionService
         string action,
         bool checkOnly);
 
-    string FinishRun(
+    (string StatusText, bool HadErrors) FinishRun(
         IReadOnlyList<UpdateStage> allStages,
         IReadOnlyList<VendorStatus> vendors,
         UpdateStage[] runStages,

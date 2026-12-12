@@ -168,7 +168,7 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
                     : $"Обновление: {requestedStage.Name}";
     }
 
-    public string FinishRun(
+    public (string StatusText, bool HadErrors) FinishRun(
         IReadOnlyList<UpdateStage> allStages,
         IReadOnlyList<VendorStatus> vendors,
         UpdateStage[] runStages,
@@ -180,20 +180,24 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
         bool stopRequested,
         Action<string> onError)
     {
-        var operationName = GetOperationName(GetOperationState(action, checkOnly));
-        var success = exitCode == 0 && !sawError && !stopRequested;
-        var statusText = !success
-            ? stopRequested
-                ? "Обновление остановлено"
-                : $"Завершено с ошибками (код {exitCode})"
-            : checkOnly
-                ? UpdaterOutputParser.BuildCheckSummary(requestedStage is null ? runStages : [requestedStage])
-                : $"{operationName}: завершено" + (requestedStage is null ? "" : $" – {requestedStage.Name}");
-
         foreach (var stage in runStages.Where(stage => stage.IsActiveOperation))
         {
             stage.SetFailed(stopRequested);
         }
+
+        var includesCheck = checkOnly || action is "Update" or "Install" or "Uninstall";
+        var failed = runStages.Where(stage => stage.OperationState == OperationState.Failed
+            || (includesCheck && stage.PackageStatus == PackageStatus.CheckFailed)).ToArray();
+        var hadErrors = !stopRequested && (exitCode != 0 || sawError || failed.Length > 0);
+        var operationName = GetOperationName(GetOperationState(action, checkOnly));
+        var statusText = (stopRequested, checkOnly, hadErrors) switch
+        {
+            (true, _, _) => checkOnly ? "Проверка остановлена" : "Обновление остановлено",
+            (_, true, _) when exitCode == 0 && !sawError && failed.All(stage => stage.OperationState != OperationState.Failed)
+                => UpdaterOutputParser.BuildCheckSummary(runStages),
+            (_, _, true) => "Завершено с ошибками. Подробности в журнале.",
+            _ => $"{operationName}: завершено" + (requestedStage is null ? "" : $" – {requestedStage.Name}"),
+        };
 
         foreach (var vendor in vendors)
         {
@@ -201,8 +205,8 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
         }
 
         SaveResults(allStages, onError);
-        _logger.UpdaterRunFinished(action, checkOnly, exitCode, sawError, stopRequested, statusText);
-        return statusText;
+        _logger.UpdaterRunFinished(action, checkOnly, exitCode, hadErrors, stopRequested, statusText, string.Join(", ", failed.Select(item => item.Id)));
+        return (statusText, hadErrors);
     }
 
     public void AppendLog(
@@ -316,7 +320,6 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
             if (canRunWholeVendor)
             {
                 var (code, vendorErr) = await RunVendorAsync(
-                    allStages,
                     vendors,
                     runStages,
                     vendor,
@@ -343,7 +346,6 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
                 }
 
                 var (code, vendorErr) = await RunVendorAsync(
-                    allStages,
                     vendors,
                     runStages,
                     vendor,
@@ -492,7 +494,6 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
     }
 
     private async Task<(int ExitCode, bool SawError)> RunVendorAsync(
-        IReadOnlyList<UpdateStage> allStages,
         IReadOnlyList<VendorStatus> vendors,
         UpdateStage[] runStages,
         string vendor,
@@ -505,7 +506,8 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
     {
         var operationState = GetOperationState(action, checkOnly);
         var operationName = GetOperationName(operationState);
-        var run = new VendorRun(vendor, runStages);
+        var selected = runStages.Where(stage => stage.Vendor == vendor && (requestedStage is null || stage == requestedStage)).ToArray();
+        var run = new VendorRun(vendor, selected);
         var vendorStatus = vendors.First(item => item.Name == vendor);
         vendorStatus.SetStatus(operationName, $"{operationName}: запуск", StatusSeverity.Info);
         var temporaryLog = Path.Combine(Path.GetTempPath(), $"AIUpdater-{Guid.NewGuid():N}.log");
@@ -557,7 +559,7 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
             var stopped = isStopRequested();
             if (exitCode == 0 && !stopped)
             {
-                foreach (var stage in runStages.Where(stage => stage.Vendor == vendor && (requestedStage is null || stage == requestedStage) && !run.ResultStages.Contains(stage.Id)))
+                foreach (var stage in selected.Where(stage => !run.ResultStages.Contains(stage.Id)))
                 {
                     stage.SetFailed();
                     run.SawError = true;
@@ -566,7 +568,7 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
                 }
             }
 
-            foreach (var stage in allStages.Where(stage => stage.Vendor == vendor && (requestedStage is null || stage == requestedStage) && stage.IsActiveOperation))
+            foreach (var stage in selected.Where(stage => stage.IsActiveOperation))
             {
                 if (exitCode == 0 && !run.SawError && !stopped)
                 {
@@ -588,9 +590,8 @@ public sealed class UpdaterExecutionService : IUpdaterExecutionService
                         : "Завершено с ошибками" + (exitCode == 0 ? "" : $" (код {exitCode})"),
                 stopped ? StatusSeverity.None : successful ? StatusSeverity.Success : StatusSeverity.Error);
 
-            if (checkOnly && successful)
+            if (successful && (checkOnly || selected.Any(stage => stage.PackageStatus == PackageStatus.CheckFailed)))
             {
-                var selected = allStages.Where(stage => stage.Vendor == vendor && (requestedStage is null || stage == requestedStage)).ToArray();
                 var available = selected.Any(stage => stage.HasUpdate);
                 var unknown = selected.Any(stage => stage.PackageStatus == PackageStatus.Unknown);
                 var errors = selected.Any(stage => stage.PackageStatus == PackageStatus.CheckFailed);

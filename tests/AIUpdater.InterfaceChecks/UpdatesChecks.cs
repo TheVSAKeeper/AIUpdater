@@ -6,6 +6,7 @@ using AIUpdater.Views;
 using KeepShell.Bootstrap;
 using KeepShell.Testing;
 using KeepShell.Views.Controls;
+using Microsoft.Extensions.Logging;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
@@ -196,7 +197,8 @@ internal static partial class Program
         var parser = new UpdaterOutputParser();
         var resultStore = new FileStageResultStore(resultsPath);
         var testPaths = new AIUpdater.Bootstrap.AppPaths(workDir, workDir);
-        var execution = new UpdaterExecutionService(resultStore, runner, parser, testPaths);
+        var logger = new RunLogger();
+        var execution = new UpdaterExecutionService(resultStore, runner, parser, testPaths, logger);
         var scriptFile = Path.Combine(workDir, "Update-Codex.ps1");
         File.WriteAllText(scriptFile, "exit 0");
         execution.ConfigurePaths(scriptPath: scriptFile, logPath: Path.Combine(workDir, "main.log"), resultsPath: resultsPath);
@@ -336,10 +338,51 @@ internal static partial class Program
             Check(fetcher.LastConditionalETags.GetValueOrDefault(claudeUrl) == "\"claude-v210\""
                   && translator.TranslatedVersions.Count == 1,
                 "Subsequent prefetch did not send If-None-Match ETag or re-translated an unchanged release");
+
+            var checkedStage = vm.Stages.Single(item => item.Id == "Claude Code");
+            foreach (var result in new[] { "ERROR", "UNKNOWN", "AVAILABLE", "CURRENT" })
+            {
+                runner.StageResultOverride = _ => result;
+                Await(vm.RunUpdaterAsync(checkedStage));
+                Await(vm.WaitForChangelogPrefetchAsync());
+                Check(logger.ExitCode == 0 && logger.HadErrors == (result == "ERROR") && logger.HadErrors == vm.LastRunHadErrors,
+                    $"A zero-exit {result} check disagreed with the final diagnostic event");
+                Check(logger.FailedStages == (result == "ERROR" ? checkedStage.Id : ""),
+                    "The final diagnostic event did not identify precisely the failed components");
+                Check(logger.StatusText == vm.OverallStatusText && (result != "ERROR" || vm.OverallStatusText.Contains("Ошибок проверки: 1")),
+                    "The final check summary lost its stage error count");
+            }
+            runner.StageResultOverride = _ => "ERROR";
+            Await(vm.RunUpdaterAsync(checkedStage, checkOnly: false));
+            Await(vm.WaitForChangelogPrefetchAsync());
+            Check(logger.ExitCode == 0 && logger.HadErrors == true && vm.LastRunHadErrors && logger.FailedStages == checkedStage.Id,
+                "A failed post-update check was reported as success");
+            var stopped = execution.FinishRun(vm.Stages, vm.Vendors, [checkedStage], checkedStage, "Update", true, 1, true, true, _ => { });
+            Check(!stopped.HadErrors && logger.HadErrors == false && stopped.StatusText == "Проверка остановлена",
+                "A user cancellation was reported as a failed check");
         }
         finally
         {
             store2.Close();
+        }
+    }
+
+    private sealed class RunLogger : ILogger<UpdaterExecutionService>
+    {
+        public int? ExitCode { get; private set; }
+        public bool? HadErrors { get; private set; }
+        public string? StatusText { get; private set; }
+        public string? FailedStages { get; private set; }
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (eventId.Id != 1111 || state is not IEnumerable<KeyValuePair<string, object?>> values) return;
+            var fields = values.ToDictionary();
+            ExitCode = (int?)fields["ExitCode"];
+            HadErrors = (bool?)fields["SawError"];
+            StatusText = (string?)fields["StatusText"];
+            FailedStages = (string?)fields["FailedStages"];
         }
     }
 

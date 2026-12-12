@@ -41,8 +41,8 @@ internal static partial class AppLog
     [LoggerMessage(EventId = 1110, Level = LogLevel.Information, Message = "Начат запуск обновления: действие {Action}, только проверка: {CheckOnly}, компонентов: {StageCount}, поставщиков: {VendorCount}, пакетный режим: {IsBulk}")]
     public static partial void UpdaterRunStarting(this ILogger logger, string action, bool checkOnly, int stageCount, int vendorCount, bool isBulk);
 
-    [LoggerMessage(EventId = 1111, Level = LogLevel.Information, Message = "Запуск {Action} (только проверка: {CheckOnly}) завершён – код {ExitCode}, ошибки: {SawError}, остановлен: {StopRequested}, итог: {StatusText}")]
-    public static partial void UpdaterRunFinished(this ILogger logger, string action, bool checkOnly, int exitCode, bool sawError, bool stopRequested, string statusText);
+    [LoggerMessage(EventId = 1111, Level = LogLevel.Information, Message = "Запуск {Action} (только проверка: {CheckOnly}) завершён – код {ExitCode}, ошибки: {SawError}, остановлен: {StopRequested}, итог: {StatusText}, компоненты с ошибками: [{FailedStages}]")]
+    public static partial void UpdaterRunFinished(this ILogger logger, string action, bool checkOnly, int exitCode, bool sawError, bool stopRequested, string statusText, string failedStages);
 
     [LoggerMessage(EventId = 1112, Level = LogLevel.Error, Message = "Сбой выполнения скрипта поставщика {Vendor} ({Action})")]
     public static partial void VendorRunFailed(this ILogger logger, Exception exception, string vendor, string action);

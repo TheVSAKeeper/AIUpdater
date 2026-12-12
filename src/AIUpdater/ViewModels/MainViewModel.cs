@@ -490,10 +490,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
 
     private void FinishRun(UpdateStage? stage, int exitCode, bool sawError, CancellationTokenSource cancellation)
     {
-        OverallStatusText = _executionService.FinishRun(
+        (OverallStatusText, LastRunHadErrors) = _executionService.FinishRun(
             Stages, Vendors, _runStages, stage, _action, _checkOnly, exitCode, sawError, _stopRequested, error => AppendLine(error));
-        LastRunHadErrors = !_stopRequested && (exitCode != 0 || sawError ||
-            _runStages.Any(item => item.OperationState == OperationState.Failed || (_checkOnly && item.PackageStatus == PackageStatus.CheckFailed)));
         IsRunning = false;
         if (ReferenceEquals(_runCancellation, cancellation)) _runCancellation = null;
         _runCompletion?.TrySetResult();
