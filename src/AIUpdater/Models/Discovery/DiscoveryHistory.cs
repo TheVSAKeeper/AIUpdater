@@ -30,6 +30,8 @@ public sealed record DiscoveryHistory(Guid Revision, DiscoverySnapshot Snapshot,
                 Record(item, $"Версия изменилась с {old.Version} на {item.Version}.");
             if (old.IsActive != item.IsActive)
                 Record(item, item.IsActive ? "Стала активной в PATH." : "Больше не активна в PATH.");
+            if (old.IsDisabled != item.IsDisabled)
+                Record(item, item.IsDisabled ? "Отключён в профиле IDE." : "Снята отметка об отключении в профиле IDE.");
             if (!complete) continue;
             if (item.Id == "dotnet:hosts" && old.Notes.FirstOrDefault() != item.Notes.FirstOrDefault())
                 Record(item, "Изменился список SDK. " + item.Notes.FirstOrDefault());

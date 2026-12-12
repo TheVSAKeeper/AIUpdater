@@ -51,7 +51,8 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IPageHeader, 
     public string WatchLabel => $"Проверить выбор · {WatchCount}";
     public bool HasNoChanges => Changes.Length == 0;
     public bool HasNoRows => !HasRows;
-    public int WatchUpdates => _all.Count(x => x.IsWatched && x.HasUpdate);
+    public int WatchUpdates => _all.Where(x => x.IsWatched && x.HasUpdate)
+        .Select(x => x.Item.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count();
     public string[] ProjectRoots => _preferences.Current.ProjectRoots;
     public string ProjectsLabel => $"Папки проектов · {ProjectRoots.Length}";
     public string HistoryLabel => $"История · {_history.Changes.Length}";
@@ -184,8 +185,10 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IPageHeader, 
         var names = new Dictionary<string, string>(_preferences.Current.Names, StringComparer.OrdinalIgnoreCase);
         if (!names.Remove(row.Item.Id)) names.Add(row.Item.Id, row.Name);
         Save(_preferences.Current with { Watched = names.Keys.Order(StringComparer.OrdinalIgnoreCase).ToArray(), Names = names });
-        Notice = row.IsWatched ? $"Из общей проверки исключено · {row.Name}."
-            : $"В общую проверку добавлено · {row.Name}. Обновление вручную.";
+        var copies = _all.Count(x => string.Equals(x.Item.Id, row.Item.Id, StringComparison.OrdinalIgnoreCase));
+        var label = copies > 1 ? $"{row.Name} (экземпляров · {copies})" : row.Name;
+        Notice = row.IsWatched ? $"Из общей проверки исключено · {label}."
+            : $"В общую проверку добавлено · {label}. Обновление вручную.";
     }
 
     [RelayCommand(CanExecute = nameof(CanInteract))]

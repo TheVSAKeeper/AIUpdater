@@ -47,7 +47,8 @@ internal static class AcpSource
             var version = DiscoveryCollector.Text(agent, "version");
             var policy = DiscoveryCollector.Text(entry.Value, "autoUpdatePolicy");
             var available = versions.GetValueOrDefault(id, "");
-            var notes = new List<string> { "ID · " + id, disabled.Contains(id) || disabled.Contains(entry.Name)
+            var isDisabled = disabled.Contains(id) || disabled.Contains(entry.Name);
+            var notes = new List<string> { "ID · " + id, isDisabled
                 ? "Отключён в профиле." : "Зарегистрирован в профиле." };
             if (policy != "") notes.Add("Политика обновления · " + policy);
             if (File.Exists(registry)) notes.Add($"Локальный каталог от {File.GetLastWriteTime(registry):dd.MM.yyyy}. Проверка в сети не выполнялась.");
@@ -58,6 +59,7 @@ internal static class AcpSource
             data.Items.Add(new("acp:" + id, name == "" ? id : name, ComponentGroup.Agent, version, installed, "JetBrains · ACP")
             {
                 Available = available,
+                IsDisabled = isDisabled,
                 Comparison = comparison,
                 Notes = notes.ToArray(),
                 Problems = problems.ToArray(),

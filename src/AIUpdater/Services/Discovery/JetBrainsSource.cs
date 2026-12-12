@@ -96,8 +96,9 @@ internal static class JetBrainsSource
                 notes.Add(isDisabled ? "Отключён в настройках IDE." : "Нет отметки об отключении. Загрузка плагина не проверялась.");
                 count++;
                 data.Items.Add(new("plugin:" + (ide?.Code ?? profile) + ":" + id, name, ComponentGroup.Extension,
-                    descriptor?.Version ?? "", plugin, "Плагин · " + (ide?.Name ?? profile))
+                    descriptor?.Version ?? "", plugin, ide?.Name ?? profile)
                 {
+                    IsDisabled = isDisabled,
                     Dependencies = ide is null ? [] : [ide.Name + " · " + ide.Build],
                     Notes = notes.ToArray(),
                     Problems = issues.ToArray(),

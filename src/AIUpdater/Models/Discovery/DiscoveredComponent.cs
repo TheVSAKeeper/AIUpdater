@@ -32,6 +32,7 @@ public sealed record DiscoveredComponent(
     public VersionComparison Comparison { get; init; }
     public string Command { get; init; } = "";
     public bool IsActive { get; init; }
+    public bool IsDisabled { get; init; }
     public string[] Dependencies { get; init; } = [];
     public string[] Notes { get; init; } = [];
     public string[] Problems { get; init; } = [];

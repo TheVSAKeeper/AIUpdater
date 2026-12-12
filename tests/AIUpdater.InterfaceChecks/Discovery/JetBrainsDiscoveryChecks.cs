@@ -45,10 +45,10 @@ internal static partial class Program
         AcpSource.Collect(data);
         Check(data.Items.Count == 5 && data.Issues.Count == 1 && data.Items.Single(x => x.Id == "ide:RD") is { Problems.Length: 0, Dependencies.Length: 1 },
             "IDE, descriptor isolation or path containment failed");
-        Check(data.Items.Single(x => x.Id == "plugin:RD:com.example.ai").Notes.Any(n => n.StartsWith("Отключён")) &&
+        Check(data.Items.Single(x => x.Id == "plugin:RD:com.example.ai") is { IsDisabled: true, Source: "JetBrains Rider" } &&
             data.Items.Single(x => x.Id == "plugin:RD:Tools") is { Version: "2.0" } tools &&
             tools.Notes.Any(n => n.StartsWith("Отключён")), "JetBrains plugin state did not follow its own profile or name fallback");
-        Check(data.Items.Single(x => x.Id == "acp:copilot") is { Comparison: VersionComparison.Ahead, Target: null } copilot &&
+        Check(data.Items.Single(x => x.Id == "acp:copilot") is { Comparison: VersionComparison.Ahead, Target: null, IsDisabled: true } copilot &&
             copilot.Notes.Any(n => n.StartsWith("Отключён")) &&
             data.Items.Single(x => x.Id == "acp:codex") is { Comparison: VersionComparison.None, Problems.Length: > 0 },
             "An absent or stale ACP entry suggested a downgrade");

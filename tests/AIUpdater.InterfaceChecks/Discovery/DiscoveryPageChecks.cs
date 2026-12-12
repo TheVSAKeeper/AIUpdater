@@ -142,6 +142,31 @@ internal static partial class Program
         Check(!page.Rows.Any(x => x.Item.IsMissing), "Unmonitored missing entries stayed visible");
         page.Selected = page.Rows.Single(x => x.Item.Id == "app:lm-studio");
         page.ToggleWatchCommand.Execute(null);
+        var sample = fixture.FixtureItems().Single(x => x.Group == ComponentGroup.Extension);
+        var python = fixture.FixtureItems().Single(x => x.Id == "python:3.12");
+        fixture.Inventory = [.. fixture.FixtureItems(), python with { Version = "3.12.15", Location = python.Location + ".15" },
+            .. Enumerable.Range(1, 172).Select(i => sample with
+            {
+                Id = $"plugin:PY:example.{i}", Name = $"Example {i:000}", Location = sample.Location + i,
+                Source = "PyCharm", IsDisabled = i == 93, Notes = [],
+            })];
+        Await(page.ScanCommand.ExecuteAsync(null));
+        host.Settle();
+        page.Selected = page.Rows.First(x => x.Item.Id == python.Id);
+        page.ToggleWatchCommand.Execute(null);
+        Check(page.WatchCount == 1 && page.WatchUpdates == 1 && page.Rows.Count(x => x.IsWatched) == 2 &&
+            page.Notice.Contains("экземпляров · 2"), "Two monitored installations duplicated the watch or badge");
+        page.ToggleWatchCommand.Execute(null);
+        page.Selected = page.Rows.Single(x => x.Name == "Example 093");
+        Check(page.Selected.ListDetail.Contains("PyCharm") && page.Selected.ListDetail.Contains("Отключён"),
+            "The plugin list did not distinguish its IDE and disabled state");
+        Frame("many-plugins", 1230, 900);
+        Frame("compact-plugins", 980, 600, 1.3);
+        var box = list.ItemContainerGenerator.ContainerFromItem(page.Selected) as ListBoxItem;
+        var origin = box?.TranslatePoint(default, list);
+        Check(origin is { Y: >= 0 } && origin.Value.Y + box!.ActualHeight <= list.ActualHeight + 1,
+            "The selected plugin left the viewport after resizing");
+        page.Selected = page.Rows.Single(x => x.Item.Id == "app:lm-studio");
         fixture.Pause = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var task = page.ScanCommand.ExecuteAsync(null);
         host.Settle();

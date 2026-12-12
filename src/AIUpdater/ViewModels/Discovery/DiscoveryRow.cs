@@ -30,12 +30,20 @@ public sealed class DiscoveryRow(DiscoveredComponent item, bool watched)
         _ when HasUpdate && HasProblems => "Проверьте перед обновлением",
         _ when HasProblems => "Нужна проверка",
         _ when HasUpdate => "Есть обновление",
+        { IsDisabled: true } => "Отключён в IDE",
         { Comparison: VersionComparison.Current } => "Актуально",
         { Comparison: VersionComparison.Ahead } => "Новее каталога",
         { Group: ComponentGroup.Diagnostics } => "Проверено",
         _ => "Установлено",
     };
-    public string ListDetail => string.Join(" · ", new[] { item.Version, HasUpdate && HasProblems ? "Нужна проверка" : Status }.Where(v => v.Length > 0));
+    public string ListDetail => string.Join(" · ", new[]
+    {
+        item.Group == ComponentGroup.Extension ? item.Source : "",
+        item is { Group: ComponentGroup.Extension, IsDisabled: true } && !HasProblems ? "Отключён" : "",
+        item.Version,
+        item.Group == ComponentGroup.Extension && !HasProblems && !HasUpdate ? "" :
+            HasUpdate && HasProblems ? "Нужна проверка" : Status,
+    }.Where(v => v.Length > 0));
     public string Summary => string.Join(" · ", new[] { Name, ListDetail, watched ? "Под контролем" : "" }.Where(s => s != ""));
     public string Checked => item.CheckedAt == default ? "" : "Проверено " + item.CheckedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
     public string DependenciesTitle => $"Связи и требования · {item.Dependencies.Length}";

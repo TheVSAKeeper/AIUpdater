@@ -77,7 +77,8 @@ internal static partial class Program
                     Guidance = "Сначала проверьте зависимые окружения.",
                 },
                 new("ide:RD", "JetBrains Rider", ComponentGroup.Ide, "2026.3.1", @"C:\Tools\Rider\bin\rider64.exe", "JetBrains") { Comparison = VersionComparison.Current },
-                new("plugin:RD:ai", "AI Assistant", ComponentGroup.Extension, "263.8311.1", @"C:\Tools\Plugins\ai", "Плагин · Rider") { Notes = ["Отключён в настройках IDE."] },
+                new("plugin:RD:ai", "AI Assistant", ComponentGroup.Extension, "263.8311.1", @"C:\Tools\Plugins\ai", "Rider")
+                    { IsDisabled = true, Notes = ["Отключён в настройках IDE."] },
                 new("acp:codex-acp", "Codex", ComponentGroup.Agent, "1.0.1", @"C:\Tools\JetBrains\acp-agents\installed.json", "JetBrains · ACP")
                 {
                     Problems = ["Агента нет в локальном каталоге."], Guidance = "Обновите каталог в IDE.",
