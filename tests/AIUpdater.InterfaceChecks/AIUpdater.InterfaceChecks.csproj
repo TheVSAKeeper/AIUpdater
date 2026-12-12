@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="KeepShell.Testing" Version="0.1.543" />
+    <PackageReference Include="KeepShell.Testing" Version="0.1.549" />
     <ProjectReference Include="../../src/AIUpdater/AIUpdater.csproj" />
   </ItemGroup>
 </Project>
