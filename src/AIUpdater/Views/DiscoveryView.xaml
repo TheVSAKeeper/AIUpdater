@@ -1,0 +1,166 @@
+﻿<UserControl x:Class="AIUpdater.Views.DiscoveryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:KeepShell.Views.Controls;assembly=KeepShell"
+             xmlns:discovery="clr-namespace:AIUpdater.Views.Discovery"
+             FontSize="{DynamicResource Font.Size.S}">
+    <UserControl.Resources>
+        <ResourceDictionary Source="Discovery/DiscoveryResources.xaml" />
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <DockPanel>
+            <Button x:Name="FindComponents" Content="Найти компоненты" Command="{Binding ScanCommand}"
+                    ToolTip="Проверить установленные программы, версии и выбранные папки проектов"
+                    Style="{DynamicResource Button.Primary}" Margin="0,0,8,8" />
+            <Button x:Name="CheckWatched" Content="{Binding WatchLabel}" Command="{Binding CheckWatchedCommand}"
+                    ToolTip="Проверить только компоненты под контролем" ToolTipService.ShowOnDisabled="True" Margin="0,0,8,8" />
+            <controls:FirstFitPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="ProjectFolders" Content="{Binding ProjectsLabel}" Command="{Binding ShowCommand}"
+                            CommandParameter="projects" Margin="0,0,8,8" />
+                    <Button x:Name="DiscoveryHistory" Content="{Binding HistoryLabel}" Command="{Binding ShowCommand}"
+                            CommandParameter="history" Margin="0,0,0,8" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="CompactProjects" Style="{DynamicResource Button.Icon}" Command="{Binding ShowCommand}"
+                            CommandParameter="projects" Margin="0,0,8,8" ToolTip="{Binding ProjectsLabel}" AutomationProperties.Name="{Binding ProjectsLabel}">
+                        <controls:VectorIcon Glyph="Folder" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    </Button>
+                    <Button x:Name="CompactHistory" Style="{DynamicResource Button.Icon}" Command="{Binding ShowCommand}"
+                            CommandParameter="history" Margin="0,0,0,8" ToolTip="{Binding HistoryLabel}" AutomationProperties.Name="{Binding HistoryLabel}">
+                        <controls:VectorIcon Glyph="History" Width="20" Height="20" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    </Button>
+                </StackPanel>
+            </controls:FirstFitPanel>
+        </DockPanel>
+        <StackPanel Grid.Row="1">
+            <ProgressBar Height="4" IsIndeterminate="{Binding IsBusy}" Margin="0,0,0,6"
+                         AutomationProperties.Name="Проверка обнаруженных компонентов"
+                         Visibility="{Binding IsBusy, Converter={StaticResource DiscoveredVisibility}}" />
+            <TextBlock Text="{Binding Notice}" ToolTip="{Binding Notice}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                       Margin="0,0,0,9" Foreground="{DynamicResource Fg.Secondary}" AutomationProperties.LiveSetting="Polite"
+                       Visibility="{Binding HasNotice, Converter={StaticResource DiscoveredVisibility}}" />
+        </StackPanel>
+        <Grid Grid.Row="2" Visibility="{Binding ShowInventory, Converter={StaticResource DiscoveredVisibility}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Margin="0,0,0,10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="0.74*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock VerticalAlignment="Center" Text="Поиск" Foreground="{DynamicResource Fg.Secondary}" Margin="0,0,9,0" />
+                <TextBox x:Name="Search" Grid.Column="1" Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="По названию, версии, пути или связанному проекту" AutomationProperties.Name="Поиск компонентов"
+                         Style="{DynamicResource TextBox.Toolbar}" />
+                <ComboBox x:Name="FilterBox" Grid.Column="2" ItemsSource="{Binding Filters}" DisplayMemberPath="Caption"
+                          SelectedItem="{Binding Filter, Mode=TwoWay}" Margin="10,0,0,0"
+                          Style="{DynamicResource ComboBox.Toolbar}" AutomationProperties.Name="Фильтр компонентов" />
+                <TextBlock Grid.Column="3" Text="{Binding MatchCount}" ToolTip="{Binding Summary}"
+                           Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Fg.Secondary}" />
+            </Grid>
+            <Grid Grid.Row="1" Visibility="{Binding HasRows, Converter={StaticResource DiscoveredVisibility}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="0.83*" />
+                    <ColumnDefinition Width="1.17*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Discovery.Panel}" Margin="0,0,10,0">
+                    <ListBox x:Name="ComponentList" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                             AutomationProperties.Name="Обнаруженные компоненты" ItemTemplate="{StaticResource Discovery.Row}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             VirtualizingPanel.ScrollUnit="Pixel" />
+                </Border>
+                <Border Grid.Column="1" Style="{StaticResource Discovery.Panel}">
+                    <ScrollViewer x:Name="DetailsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                  Padding="16,14" Visibility="{Binding HasSelection, Converter={StaticResource DiscoveredVisibility}}">
+                        <discovery:DiscoveryDetails DataContext="{Binding Selected}" />
+                    </ScrollViewer>
+                </Border>
+            </Grid>
+            <Border Grid.Row="1" Style="{StaticResource Discovery.Panel}" Padding="24"
+                    Visibility="{Binding HasNoRows, Converter={StaticResource DiscoveredVisibility}}">
+                <StackPanel VerticalAlignment="Center" MaxWidth="440">
+                    <controls:VectorIcon Glyph="FolderSearch" Width="36" Height="36" Foreground="{DynamicResource Accent.Text}"
+                                         HorizontalAlignment="Center" Margin="0,0,0,14" />
+                    <TextBlock Text="{Binding EmptyText}" TextWrapping="Wrap" TextAlignment="Center"
+                               Foreground="{DynamicResource Fg.Secondary}" FontSize="{DynamicResource Font.Size.M}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+        <Border Grid.Row="2" Style="{StaticResource Discovery.Panel}" Padding="16"
+                Visibility="{Binding ShowProjects, Converter={StaticResource DiscoveredVisibility}}">
+            <DockPanel>
+                <WrapPanel DockPanel.Dock="Top">
+                    <Button Content="К списку" Command="{Binding ShowCommand}" CommandParameter="inventory" Margin="0,0,8,8" />
+                    <Button x:Name="AddRoot" Content="Добавить папку" Command="{Binding AddProjectCommand}"
+                            Margin="0,0,8,8" Style="{DynamicResource Button.Primary}" />
+                    <Button Content="Отменить выбор" Command="{Binding RestoreCommand}" Margin="0,0,0,8" />
+                </WrapPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <TextBlock Text="Папки проектов" Style="{DynamicResource TextBlock.Heading}" Margin="0,6,0,8" />
+                        <TextBlock Text="AIUpdater ищет файлы настроек .NET, Node.js, Python, Go, Java и Rust в выбранных папках и подпапках. Проекты не запускаются. Имена и пути хранятся на этом компьютере."
+                                   Style="{StaticResource Discovery.Value}" />
+                        <ItemsControl ItemsSource="{Binding ProjectRoots}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,6">
+                                        <Button DockPanel.Dock="Right" Content="Исключить" Style="{DynamicResource Button.Ghost}"
+                                                Command="{Binding DataContext.RemoveProjectCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                CommandParameter="{Binding}" Margin="8,0,0,0" />
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+        <Border Grid.Row="2" Style="{StaticResource Discovery.Panel}" Padding="16"
+                Visibility="{Binding ShowHistory, Converter={StaticResource DiscoveredVisibility}}">
+            <DockPanel>
+                <WrapPanel DockPanel.Dock="Top">
+                    <Button Content="К списку" Command="{Binding ShowCommand}" CommandParameter="inventory" Margin="0,0,8,8" />
+                    <Button x:Name="UndoSelection" Content="Восстановить выбор" Command="{Binding RestoreCommand}" Margin="0,0,0,8"
+                            ToolTip="Вернуть предыдущий список контроля и папки проектов. Установки не изменятся." />
+                </WrapPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <TextBlock Text="Источники, требующие проверки" FontWeight="SemiBold"
+                                   Visibility="{Binding HasIssues, Converter={StaticResource DiscoveredVisibility}}"
+                                   Foreground="{DynamicResource State.WarningText}" Margin="0,8,0,4" />
+                        <TextBlock Text="{Binding Issues}" TextWrapping="Wrap"
+                                   Visibility="{Binding HasIssues, Converter={StaticResource DiscoveredVisibility}}" />
+                        <TextBlock Text="Изменения установок" Style="{DynamicResource TextBlock.Heading}" Margin="0,8,0,8" />
+                        <TextBlock Text="Изменений пока нет. После следующей проверки здесь появятся новые и пропавшие установки, смена активной команды и версии."
+                                   Style="{StaticResource Discovery.Value}" Visibility="{Binding HasNoChanges, Converter={StaticResource DiscoveredVisibility}}" />
+                        <ItemsControl ItemsSource="{Binding Changes}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource Border.Subtle}" BorderThickness="0,0,0,1" Padding="0,9">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Margin="0,3" />
+                                            <TextBlock Text="{Binding When.LocalDateTime, StringFormat={}{0:dd.MM.yyyy HH:mm}}" Style="{StaticResource Discovery.Label}" />
+                                            <TextBlock Text="{Binding Location}" Style="{StaticResource Discovery.Label}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>

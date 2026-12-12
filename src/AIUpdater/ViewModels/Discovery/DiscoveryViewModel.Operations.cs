@@ -159,7 +159,9 @@ public sealed partial class DiscoveryViewModel
             Rebuild();
 
             var matched = snapshot.Items.Count(x => x.Comparison == VersionComparison.Update);
-            var summary = $"Обнаружено · {snapshot.Items.Length}. Обновлений · {matched}.";
+            var summary = ids is [_] && snapshot.Items is [var single]
+                ? $"{single.Name} · " + (matched == 1 ? $"доступна версия {single.Available}." : new DiscoveryRow(single, false).Status + ".")
+                : $"Обнаружено записей · {snapshot.Items.Length}. Обновлений · {matched}.";
             if (change != null)
             {
                 var current = snapshot.Items.FirstOrDefault(x => x.Id == change.Id &&

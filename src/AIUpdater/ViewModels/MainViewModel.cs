@@ -1,6 +1,7 @@
 ﻿using AIUpdater.Bootstrap;
 using AIUpdater.Models;
 using AIUpdater.Services;
+using AIUpdater.ViewModels.Discovery;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using KeepShell.Bootstrap;
@@ -17,6 +18,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
 {
     private readonly IUpdaterExecutionService _executionService;
     private readonly IUpdaterDialogs _dialogService;
+    private readonly DiscoveryViewModel? _discovery;
     private readonly ISettingsStore? _settings;
     private readonly IChangelogService? _changelogService;
     private readonly ILogger _logger;
@@ -39,10 +41,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
         IChangelogService? changelogService = null,
         ILogger<MainViewModel>? logger = null,
         ILogger<LogPanelViewModel>? logPanelLogger = null,
-        ShellPreferences? preferences = null)
+        ShellPreferences? preferences = null,
+        DiscoveryViewModel? discovery = null)
     {
         _executionService = executionService;
         _dialogService = dialogService;
+        _discovery = discovery;
         _settings = settings;
         _changelogService = changelogService;
         Preferences = preferences;
@@ -51,7 +55,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
 
         CheckAllCommand = new AsyncRelayCommand(() => RunUpdaterAsync(null), () => CanStartRun);
         UpdateSelectedCommand = new AsyncRelayCommand(UpdateSelectedStagesAsync, () => CanUpdateSelected);
-        StopCommand = new RelayCommand(RequestStop, () => IsRunning);
+        StopCommand = new RelayCommand(RequestStop, () => IsRunning || _discovery is { IsBusy: true, IsChanging: false });
+        if (_discovery != null) _discovery.PropertyChanged += DiscoveryChanged;
         OpenChangelogCommand = new RelayCommand<object>(OpenChangelogFromTab);
 
         for (var index = 0; index < Stages.Count; index++)
@@ -229,7 +234,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
     public string ScriptPath => _executionService.ScriptPath;
     public string LogPath => _executionService.LogPath;
     public string ResultsPath => _executionService.ResultsPath;
-    public bool CanStartRun => !IsRunning;
+    public bool CanStartRun => !IsRunning && _discovery?.IsBusy != true;
     public IAsyncRelayCommand CheckAllCommand { get; }
     public IAsyncRelayCommand UpdateSelectedCommand { get; }
     public IRelayCommand StopCommand { get; }
@@ -297,6 +302,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
             if (SetProperty(ref field, value))
             {
                 if (!value) ShowActiveOnly = false;
+                _discovery?.SetUpdaterRunning(value);
                 OnPropertyChanged(nameof(CanStartRun));
                 OnPropertyChanged(nameof(IsBusy));
                 OnPropertyChanged(nameof(IsIndeterminate));
@@ -311,7 +317,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
 
     private OperationState CurrentOperationState => UpdaterExecutionService.GetOperationState(_action, _checkOnly);
 
-    public void Dispose() => CancelPrefetch();
+    public void Dispose()
+    {
+        CancelPrefetch();
+        if (_discovery != null) _discovery.PropertyChanged -= DiscoveryChanged;
+    }
+
+    private void DiscoveryChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName is not (nameof(DiscoveryViewModel.IsBusy) or nameof(DiscoveryViewModel.IsChanging))) return;
+        OnPropertyChanged(nameof(CanStartRun));
+        OnPropertyChanged(nameof(StatusCaption));
+        CheckAllCommand.NotifyCanExecuteChanged();
+        StopCommand.NotifyCanExecuteChanged();
+        RefreshUpdateButtonState();
+    }
 
     public Task WaitForChangelogPrefetchAsync() => _changelogPrefetchTask;
 
@@ -327,6 +347,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
 
     private string BuildRunningStatusCaption()
     {
+        if (_discovery?.IsBusy == true && CompletedCount == RunTotal) return _discovery.Caption;
         if (RunTotal != 1)
         {
             return ProgressCaption;
@@ -365,7 +386,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
 
     public async Task SelectOrCheckStageAsync(UpdateStage? stage)
     {
-        if (stage is null || IsRunning || stage.IsDisabled)
+        if (stage is null || !CanStartRun || stage.IsDisabled)
         {
             return;
         }
@@ -386,7 +407,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
         UpdateStage[]? selected = null)
     {
         var checking = action == "Update" && checkOnly;
-        if (IsRunning || requestedStage is { IsDisabled: true } || (!checking && requestedStage is { IsReadOnly: true }))
+        if (!CanStartRun || requestedStage is { IsDisabled: true } || (!checking && requestedStage is { IsReadOnly: true }))
         {
             return;
         }
@@ -396,13 +417,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
             : requestedStage is not null
                 ? [requestedStage]
                 : GetCheckAllStages().Where(stage => checking || !stage.IsReadOnly).ToArray();
-        if (targetStages.Length == 0)
+        var includeWatched = checking && requestedStage == null && selected == null && _discovery is { WatchCount: > 0 };
+        if (targetStages.Length == 0 && !includeWatched)
         {
             OverallStatusText = "Нет активных компонентов для проверки";
             return;
         }
 
-        if (!_executionService.ScriptExists())
+        if (targetStages.Length > 0 && !_executionService.ScriptExists())
         {
             _logger.UpdaterScriptMissing(ScriptPath);
             _dialogService.ShowMessage($"Скрипт не найден:\n{ScriptPath}", "AI Updater");
@@ -412,6 +434,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
         _action = action;
         _checkOnly = checking;
         _runStages = targetStages;
+        Task<DiscoveryRun>? watchRun = null;
         _stopRequested = false;
         var sawError = false;
         var exitCode = -1;
@@ -422,8 +445,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
             LogPanel.GeneralLogText = "";
             OverallStatusText = _executionService.PrepareRun(Stages, _runStages, requestedStage, _action, _checkOnly);
             IsRunning = true;
-            (exitCode, sawError) = await _executionService.ExecuteRunAsync(
-                Stages, Vendors, _runStages, requestedStage, _action, _checkOnly, selected is not null, () => _stopRequested, AppendLine, cts.Token);
+            if (includeWatched) watchRun = _discovery!.CheckMonitoredAsync(cts.Token);
+            if (_runStages.Length == 0) exitCode = 0;
+            else
+                (exitCode, sawError) = await _executionService.ExecuteRunAsync(
+                    Stages, Vendors, _runStages, requestedStage, _action, _checkOnly, selected is not null, () => _stopRequested, AppendLine, cts.Token);
         }
         catch (Exception exception)
         {
@@ -433,10 +459,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
         }
         finally
         {
-            FinishRun(requestedStage, exitCode, sawError, cts);
+            DiscoveryRun? watched = null;
+            if (watchRun != null)
+            {
+                try { watched = await watchRun; }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning("Monitored discovery failed ({ErrorType})", ex.GetType().Name);
+                    watched = new("Не удалось проверить компоненты под контролем.", true);
+                }
+                AppendLine(watched.Summary);
+            }
+            FinishRun(requestedStage, exitCode, sawError, cts, watched);
         }
 
-        if (_changelogService is not null && !_stopRequested)
+        if (_changelogService is not null && !_stopRequested && targetStages.Length > 0)
         {
             StartChangelogPrefetch(requestedStage is not null ? [requestedStage] : Stages.ToArray());
         }
@@ -444,7 +481,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
 
     public async Task<bool> RunDotNetPackageAsync(DotNetOperationRequest operation)
     {
-        if (IsRunning)
+        if (!CanStartRun)
         {
             return false;
         }
@@ -488,10 +525,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
         return exitCode == 0 && !sawError && !_stopRequested;
     }
 
-    private void FinishRun(UpdateStage? stage, int exitCode, bool sawError, CancellationTokenSource cancellation)
+    private void FinishRun(UpdateStage? stage, int exitCode, bool sawError, CancellationTokenSource cancellation, DiscoveryRun? watched = null)
     {
         (OverallStatusText, LastRunHadErrors) = _executionService.FinishRun(
-            Stages, Vendors, _runStages, stage, _action, _checkOnly, exitCode, sawError, _stopRequested, error => AppendLine(error));
+            Stages, Vendors, _runStages, stage, _action, _checkOnly, exitCode, sawError || watched?.Failed == true, _stopRequested, error => AppendLine(error));
+        if (watched != null && !_stopRequested)
+            OverallStatusText = _runStages.Length == 0 ? watched.Summary : OverallStatusText + "  " + watched.Summary;
         IsRunning = false;
         if (ReferenceEquals(_runCancellation, cancellation)) _runCancellation = null;
         _runCompletion?.TrySetResult();
@@ -550,7 +589,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
 
     private async Task ExecuteComponentActionAsync(UpdateStage? stage, string action)
     {
-        if (IsRunning || stage is null || !stage.CanInstallOrUninstall)
+        if (!CanStartRun || stage is null || !stage.CanInstallOrUninstall)
         {
             return;
         }
@@ -575,6 +614,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
     {
         if (!IsRunning)
         {
+            if (_discovery is { IsBusy: true }) _discovery.StopCommand.Execute(null);
             return;
         }
 
@@ -593,6 +633,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
 
     public Task StopAsync()
     {
+        if (!IsRunning && _discovery is { IsBusy: true }) return _discovery.StopAsync();
         var completion = _runCompletion?.Task ?? Task.CompletedTask;
         RequestStop();
         return completion;
@@ -608,7 +649,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
     {
         var count = Stages.Count(stage => stage.CanSelectForUpdate && stage.IsSelectedForUpdate);
         UpdateButtonText = $"Обновить выбранные ({count})";
-        CanUpdateSelected = !IsRunning && count > 0;
+        CanUpdateSelected = CanStartRun && count > 0;
     }
 
     private void AppendLine(string line, string? vendorName = null) =>

@@ -1,0 +1,51 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="clr-namespace:KeepShell.Views.Controls;assembly=KeepShell">
+    <BooleanToVisibilityConverter x:Key="DiscoveredVisibility" />
+    <Style x:Key="Discovery.Panel" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Bg.Surface}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Border.Subtle}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style x:Key="Discovery.Label" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Fg.Secondary}" />
+        <Setter Property="FontSize" Value="{DynamicResource Font.Size.XS}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style x:Key="Discovery.Value" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource Fg.Primary}" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,3,0,9" />
+    </Style>
+    <Style x:Key="Discovery.Status" TargetType="TextBlock" BasedOn="{StaticResource Discovery.Label}">
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding HasUpdate}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource Accent.Text}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding HasProblems}" Value="True">
+                <Setter Property="Foreground" Value="{DynamicResource State.WarningText}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <DataTemplate x:Key="Discovery.Row">
+        <Grid ToolTip="{Binding Summary}" AutomationProperties.Name="{Binding Summary}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <controls:VectorIcon Glyph="{Binding Icon}" Foreground="{DynamicResource Fg.Secondary}"
+                                 Width="17" Height="17" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <StackPanel Grid.Column="1">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource Fg.Primary}"
+                           TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding ListDetail}" Style="{StaticResource Discovery.Status}" TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
+            </StackPanel>
+            <controls:VectorIcon Grid.Column="2" Glyph="Bell" Foreground="{DynamicResource Accent.Text}" Margin="6,0,0,0"
+                                 VerticalAlignment="Center" ToolTip="Под контролем" AutomationProperties.Name="Под контролем"
+                                 Visibility="{Binding IsWatched, Converter={StaticResource DiscoveredVisibility}}" />
+        </Grid>
+    </DataTemplate>
+</ResourceDictionary>

@@ -719,17 +719,21 @@ internal static partial class Program
         AIUpdater.Bootstrap.AppThemes.Apply(settings);
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         Await(CheckDiscoveryOperations(output));
+        Await(CheckSharedDiscoveryRun(output));
         CheckBindingSensor();
         using var bindingErrors = KeepShell.Bootstrap.BindingErrorSink.Attach();
         using var logging = KeepShell.Bootstrap.KeepShellLogging.Bootstrap(new() { LogsDirectory = Path.Combine(output, "diagnostics"), WriteToDebug = false });
         var stubFetcher = CreateDotNetStubFetcher();
         var releases = new ReleaseResponses();
         var links = new ReleaseLinks();
+        var discovery = new DiscoveryFixture { Folder = output };
         var appPaths = new AIUpdater.Bootstrap.AppPaths(Path.Combine(output, "app-data-" + Guid.NewGuid().ToString("N")), AppContext.BaseDirectory);
         using var provider = App.ConfigureServices(settings, logging, appPaths,
             services =>
             {
                 services.AddSingleton<IChangelogContentFetcher>(stubFetcher);
+                services.AddSingleton<Services.Discovery.IDiscoveryScanner>(discovery);
+                services.AddSingleton<KeepShell.Services.Platform.IFilePicker>(discovery);
                 services.AddHttpClient(KeepShell.Updates.GitHubReleaseSource.HttpClientName)
                     .ConfigurePrimaryHttpMessageHandler(() => releases);
                 services.AddSingleton<KeepShell.Services.Platform.IShellLauncher>(links);
@@ -867,6 +871,7 @@ internal static partial class Program
         }
 
         CheckShellWindow(visualHost, window, shell, output);
+        CheckDiscoveryView(visualHost, window, shell, discovery, output);
         CheckChangelog(output, viewModel.Stages, provider);
         CheckTranslationAgentSettings(output);
         CheckAgentTranslation(output);

@@ -1,5 +1,7 @@
 ﻿using AIUpdater.Bootstrap;
+using AIUpdater.Services.Discovery;
 using AIUpdater.ViewModels;
+using AIUpdater.ViewModels.Discovery;
 using AIUpdater.Views;
 using KeepShell.Bootstrap;
 using KeepShell.Diagnostics;
@@ -58,6 +60,12 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<IChangelogContentFetcher>(),
             provider.GetRequiredService<AppPaths>(),
             logger: provider.GetRequiredService<ILogger<DotNetPackageService>>()));
+        services.AddSingleton<IWinGetProcess, WinGetProcess>();
+        services.AddSingleton<WinGetClient>();
+        services.AddSingleton<DiscoveryMetadata>();
+        services.AddSingleton<IDiscoveryScanner, DiscoveryScanner>();
+        services.AddSingleton<DiscoveryHistoryStore>();
+        services.AddSingleton<DiscoveryViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddSingleton<DotNetViewModel>();
         services.AddSingleton<LogPanelViewModel>(provider => provider.GetRequiredService<MainViewModel>().LogPanel);

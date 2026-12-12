@@ -19,14 +19,14 @@ public sealed class DiscoveryRow(DiscoveredComponent item, bool watched)
     public string Name => item.Name;
     public string Installed => item.Version == "" ? "Не определена" : item.Version;
     public string Available => item.Available.Length > 0 ? item.Available :
-        item.Comparison == VersionComparison.Current ? Installed : "Нет данных";
+        item.Comparison == VersionComparison.Current ? "Нет более новой" : "Нет данных";
     public string ActiveLabel => item.IsActive ? "Активная команда" : "Первая команда в PATH";
     public string WatchLabel => watched ? "Снять с контроля" : "Под контроль";
     public string Status => item switch
     {
         { IsMissing: true } => "Не найдено",
         { IsStale: true } => "Старая запись",
-        _ when HasUpdate && HasProblems => "Обновление с оговорками",
+        _ when HasUpdate && HasProblems => "Проверьте перед обновлением",
         _ when HasProblems => "Нужна проверка",
         _ when HasUpdate => "Есть обновление",
         { Comparison: VersionComparison.Current } => "Актуально",
@@ -34,7 +34,7 @@ public sealed class DiscoveryRow(DiscoveredComponent item, bool watched)
         { Group: ComponentGroup.Diagnostics } => "Проверено",
         _ => "Установлено",
     };
-    public string ListDetail => string.Join(" · ", new[] { item.Version, Status }.Where(v => v.Length > 0));
+    public string ListDetail => string.Join(" · ", new[] { item.Version, HasUpdate && HasProblems ? "Нужна проверка" : Status }.Where(v => v.Length > 0));
     public string Summary => string.Join(" · ", new[] { Name, ListDetail, watched ? "Под контролем" : "" }.Where(s => s != ""));
     public string Checked => "Проверено " + item.CheckedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
     public string DependenciesTitle => $"Связи и требования · {item.Dependencies.Length}";

@@ -48,6 +48,9 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IPageHeader, 
     public ICommand RefreshCommand => ScanCommand;
     public string RefreshTooltip => "Найти компоненты и проверить версии";
     public int WatchCount => _preferences.Current.Watched.Length;
+    public string WatchLabel => $"Проверить выбор · {WatchCount}";
+    public bool HasNoChanges => Changes.Length == 0;
+    public bool HasNoRows => !HasRows;
     public int WatchUpdates => _all.Count(x => x.IsWatched && x.HasUpdate);
     public string[] ProjectRoots => _preferences.Current.ProjectRoots;
     public string ProjectsLabel => $"Папки проектов · {ProjectRoots.Length}";
@@ -56,7 +59,8 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IPageHeader, 
     public DiscoveryChange[] Changes => _history.Changes;
     public bool HasIssues => _history.Snapshot.Issues.Length > 0;
     public string Issues => string.Join(Environment.NewLine, _history.Snapshot.Issues.Select(x => x.Source + " · " + x.Message));
-    public string Summary => $"Записей · {_all.Length}     Обновлений · {_all.Count(x => x.HasUpdate)}     Под контролем · {WatchCount}";
+    public string Summary => _all.Length == 0 ? "Компоненты ещё не найдены" :
+        $"Записей {_all.Length} · Обновлений {_all.Count(x => x.HasUpdate)} · Под контролем {WatchCount}";
     public bool CanInteract => !IsBusy && !_updaterRunning;
     public bool HasRows => Rows.Length != 0;
     public bool HasSelection => Selected != null;
@@ -142,7 +146,8 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IPageHeader, 
             .ThenByDescending(x => x.Item.IsActive).ThenBy(x => x.Item.Location, StringComparer.OrdinalIgnoreCase).ToArray();
         ApplyFilter();
         foreach (var name in new[] { nameof(Summary), nameof(WatchCount), nameof(WatchUpdates), nameof(Changes), nameof(HistoryLabel),
-                     nameof(CanRestore), nameof(ProjectRoots), nameof(ProjectsLabel), nameof(Issues), nameof(HasIssues) })
+                     nameof(CanRestore), nameof(ProjectRoots), nameof(ProjectsLabel), nameof(Issues), nameof(HasIssues),
+                     nameof(WatchLabel), nameof(HasNoChanges) })
             OnPropertyChanged(name);
         NotifyActions();
     }
@@ -155,6 +160,7 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IPageHeader, 
         Selected = Rows.FirstOrDefault(x => x.Item.Id == previous?.Id && x.Item.Location == previous.Location)
             ?? Rows.FirstOrDefault(x => x.Item.Id == previous?.Id) ?? Rows.FirstOrDefault();
         OnPropertyChanged(nameof(HasRows));
+        OnPropertyChanged(nameof(HasNoRows));
         OnPropertyChanged(nameof(EmptyText));
         OnPropertyChanged(nameof(MatchCount));
     }
@@ -174,8 +180,8 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IPageHeader, 
         var watched = _preferences.Current.Watched.ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (!watched.Remove(row.Item.Id)) watched.Add(row.Item.Id);
         Save(_preferences.Current with { Watched = watched.Order(StringComparer.OrdinalIgnoreCase).ToArray() });
-        Notice = row.IsWatched ? $"{row.Name} больше не участвует в общей проверке."
-            : $"{row.Name} добавлен в «Проверить всё». Изменения выполняются только вручную.";
+        Notice = row.IsWatched ? $"Из общей проверки исключено · {row.Name}."
+            : $"В общую проверку добавлено · {row.Name}. Обновление вручную.";
     }
 
     [RelayCommand(CanExecute = nameof(CanInteract))]
