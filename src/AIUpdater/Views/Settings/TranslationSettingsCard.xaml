@@ -9,7 +9,7 @@
             </ContextMenu.ItemContainerStyle>
         </ContextMenu>
     </UserControl.Resources>
-    <StackPanel>
+    <StackPanel TextElement.Foreground="{DynamicResource Fg.Primary}">
         <StackPanel Margin="0,0,2,0">
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -31,7 +31,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="TranslationModelTextBox" Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBox x:Name="TranslationModelTextBox" AutomationProperties.Name="Модель перевода" Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" />
                 <Button x:Name="ModelChoicesButton" Grid.Column="1" Content="Выбрать…" Margin="8,0,0,0" Click="ModelChoices_Click" ContextMenu="{StaticResource ModelChoicesMenu}" />
             </Grid>
             <TextBlock Text="Выберите из списка или введите ID. Пусто – модель по умолчанию в CLI." Foreground="{DynamicResource Fg.Muted}" FontSize="{DynamicResource Font.Size.S}" Margin="0,7,0,0" TextWrapping="Wrap" />
@@ -42,7 +42,7 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBox x:Name="TranslationExecutablePathBox" Text="{Binding ExecutablePath, UpdateSourceTrigger=PropertyChanged}" MinHeight="38" Padding="10,8" VerticalContentAlignment="Center" />
+                <TextBox x:Name="TranslationExecutablePathBox" AutomationProperties.Name="Путь к CLI" Text="{Binding ExecutablePath, UpdateSourceTrigger=PropertyChanged}" MinHeight="38" Padding="10,8" VerticalContentAlignment="Center" />
                 <Button Grid.Column="1" Content="Обзор…" Click="BrowseExecutable_Click" Margin="8,0,0,0" Padding="14,8" />
             </Grid>
             <TextBlock Text="Оставьте пустым для автоматического поиска установленного агента." Foreground="{DynamicResource Fg.Muted}" FontSize="{DynamicResource Font.Size.S}" Margin="0,7,0,0" TextWrapping="Wrap" />
@@ -52,7 +52,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Button x:Name="DetectTranslationCliButton" Content="Проверить CLI" Command="{Binding DetectCommand}" MinHeight="34" Padding="12,6" VerticalAlignment="Top" />
-                <TextBlock x:Name="TranslationCliStatus" Grid.Column="1" Text="{Binding Status}" ToolTip="{Binding DetectedPath}" Foreground="{DynamicResource Fg.Muted}" Margin="12,2,0,0" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <TextBlock x:Name="TranslationCliStatus" Grid.Column="1" Text="{Binding Status}" ToolTip="{Binding DetectedPath}" Foreground="{DynamicResource Fg.Muted}" Margin="12,2,0,0" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
             </Grid>
         </StackPanel>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">

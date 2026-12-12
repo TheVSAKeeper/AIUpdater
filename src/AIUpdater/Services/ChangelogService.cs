@@ -276,6 +276,11 @@ public sealed class ChangelogService(
                 {
                     break;
                 }
+                catch (AgentSignInRequiredException)
+                {
+                    // Остальные выпуски используют ту же учётную запись в этой проверке.
+                    break;
+                }
                 catch (Exception exception)
                 {
                     _logger.ChangelogPrefetchStageFailed(exception, stage.Id);

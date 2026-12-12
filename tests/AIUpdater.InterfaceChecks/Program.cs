@@ -580,6 +580,15 @@ internal static partial class Program
         Check(viewModel.Model == (string)modelChoice.Header, "Choosing a model from the catalog did not update the profile");
         editor.Text = "custom-gemini-model";
         Check(viewModel.Model == "custom-gemini-model", "Typing in the model input does not update the profile");
+        File.WriteAllText(fakeAgy, "@echo off\r\nif \"%~1\"==\"--version\" (echo agy 1.5.29& exit /b 0)\r\necho Please sign in to view available models. private-diagnostic 1>&2\r\nexit /b 1\r\n");
+        Await(viewModel.DetectCommand.ExecuteAsync(null));
+        Check(viewModel.Status.Contains("войдите") && viewModel.Status.Contains("agy") && !viewModel.Status.Contains("private-diagnostic")
+              && viewModel.DetectedPath == fakeAgy && editor.Text == "custom-gemini-model" && !viewModel.HasModels,
+            "The expired Antigravity login must leave manual input intact and hide the stale list");
+        Render(root, Path.Combine(output, "translation-sign-in.png"), 660, 580);
+        Check(Descendants<TextBlock>(root).Where(block => block.Text is "Путь к CLI" or "Модель" or "Агент")
+                .Count(block => block.Foreground == root.FindResource("Fg.Primary")) == 3,
+            "Translation form labels disappeared against the dark background");
         agents.SelectedValue = "codex";
         editor.Text = "custom-codex-model";
         effort.SelectedValue = "high";
@@ -641,6 +650,35 @@ internal static partial class Program
         var previous = release.TranslatedGroups;
         translator.PromptRunner = (_, _) => Task.FromResult<string?>(null);
         Check(!AwaitResult(translator.TranslateReleaseAsync(release, CancellationToken.None, true)) && ReferenceEquals(previous, release.TranslatedGroups), "Failed retry erased translation");
+        settings.Save(settings.Current with { BackendId = "antigravity" });
+        translator.PromptRunner = (_, _) => throw new InvalidDataException("authentication failed or timed out. private-diagnostic");
+        try
+        {
+            AwaitResult(translator.TranslateReleaseAsync(release, CancellationToken.None, true));
+            throw new InvalidOperationException("The translation did not report an expired session");
+        }
+        catch (AgentSignInRequiredException error)
+        {
+            Check(error.Message.Contains("agy") && !error.Message.Contains("private-diagnostic") && ReferenceEquals(previous, release.TranslatedGroups),
+                "A login error exposed process output or erased the previous translation");
+        }
+        var catalogStages = UpdateStage.CreateCatalog().Where(stage => stage.Id is "Windows Terminal" or "PowerShell 7").ToArray();
+        foreach (var target in catalogStages) target.SetCheckResult("CURRENT", "1.2.3", "1.2.3");
+        var entries = catalogStages.ToDictionary(target => target.GetChangelogSource().DownloadUrl!,
+            target => ("[{\"tag_name\":\"v1.2.3\",\"body\":\"### Fixed\\n- Fixed an issue in " + target.Id + "\"}]", "\"rev1\""));
+        var fresh = new FileChangelogRepository(Path.Combine(output, "login-" + Guid.NewGuid().ToString("N")));
+        var service = new ChangelogService(new TrackingChangelogFetcher(entries), ChangelogService.CreateDefaultParsers(), fresh, translator);
+        settings.Save(settings.Current with { Automatic = true });
+        var attempts = 0;
+        translator.PromptRunner = (_, _) =>
+        {
+            attempts++;
+            throw new InvalidDataException("Please sign in");
+        };
+        Await(service.PrefetchInstalledAsync(catalogStages, default));
+        Check(attempts == 1 && catalogStages.All(target => fresh.TryLoad(target.Id) is not null),
+            "Prefetch must still cache all releases without retrying an expired login for each component");
+        settings.Save(settings.Current with { BackendId = "claude-code", Automatic = false });
         var pending = new TaskCompletionSource<string?>();
         translator.PromptRunner = (_, _) => pending.Task;
         var late = translator.TranslateReleaseAsync(release, CancellationToken.None, true);

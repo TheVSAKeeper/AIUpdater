@@ -39,6 +39,7 @@ public sealed class AgentChangelogTranslator(
         var selection = snapshot.Selection;
         var generation = snapshot.Generation;
         var sourceHash = TranslationProvenance.Hash(release);
+        var checkCatalog = selection.BackendId == "antigravity";
         var modelName = string.IsNullOrWhiteSpace(selection.Profile.Model) ? "по умолчанию" : selection.Profile.Model;
         var effortName = string.IsNullOrWhiteSpace(selection.Profile.Effort) ? "по умолчанию" : selection.Profile.Effort;
         var startedAt = Stopwatch.GetTimestamp();
@@ -119,6 +120,13 @@ public sealed class AgentChangelogTranslator(
 
             return applied;
         }
+        catch (Exception exception) when (selection.BackendId == "antigravity"
+            && exception is InvalidDataException or AgentSignInRequiredException
+            && (exception is AgentSignInRequiredException || KeepShell.Agents.AgentCli.IsSignInRequired(exception.Message)))
+        {
+            _logger.AgentTranslationNeedsSignIn(selection.BackendId, release.Version);
+            throw new AgentSignInRequiredException();
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _logger.ReleaseTranslationFailed(exception, release.Version, selection.BackendId);
@@ -129,7 +137,10 @@ public sealed class AgentChangelogTranslator(
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (generation != _settings.Generation) throw new OperationCanceledException("Агент изменён.", cancellationToken);
-            return PromptRunner is not null ? PromptRunner(prompt, cancellationToken) : InvokeAgentAsync(prompt, selection, cancellationToken);
+            if (PromptRunner is not null) return PromptRunner(prompt, cancellationToken);
+            var firstPrompt = checkCatalog;
+            checkCatalog = false;
+            return InvokeAgentAsync(prompt, selection, firstPrompt, cancellationToken);
         }
     }
 
@@ -306,7 +317,7 @@ public sealed class AgentChangelogTranslator(
         return (result, releaseSummary, translatedTitle);
     }
 
-    private static async Task<string?> InvokeAgentAsync(string prompt, TranslationAgentSelection selection, CancellationToken cancellationToken)
+    private static async Task<string?> InvokeAgentAsync(string prompt, TranslationAgentSelection selection, bool checkCatalog, CancellationToken cancellationToken)
     {
         var backend = KeepShell.Agents.AgentBackendFactory.Create(selection.BackendId, new()
         {
@@ -315,6 +326,19 @@ public sealed class AgentChangelogTranslator(
         });
         try
         {
+            if (!string.IsNullOrWhiteSpace(selection.Profile.ExecutablePath))
+            {
+                var detected = await Task.Run(backend.Detect, cancellationToken);
+                if (detected is null || !string.Equals(Path.GetFullPath(detected.ExecutablePath),
+                    Path.GetFullPath(selection.Profile.ExecutablePath), StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Проверьте путь к программе в настройках агента перевода.");
+            }
+            if (checkCatalog)
+            {
+                var catalog = await Task.Run(() => backend.LoadModelCatalog(cancellationToken), cancellationToken);
+                if (catalog.Status == KeepShell.Agents.AgentModelCatalogStatus.SignInRequired)
+                    throw new AgentSignInRequiredException();
+            }
             var response = await new KeepShell.Agents.AgentClient().CompleteAsync(backend, new()
             {
                 Prompt = prompt,

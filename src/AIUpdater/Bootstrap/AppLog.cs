@@ -221,8 +221,11 @@ internal static partial class AppLog
     [LoggerMessage(EventId = 1512, Level = LogLevel.Information, Message = "Сохранены настройки агента перевода: {BackendId}, модель: {Model}, уровень: {Effort}, автоперевод: {Automatic} (поколение {Generation})")]
     public static partial void AgentSettingsSaved(this ILogger logger, string backendId, string model, string effort, bool automatic, int generation);
 
-    [LoggerMessage(EventId = 1520, Level = LogLevel.Information, Message = "Обнаружен CLI агента {BackendId} ({Version}) по пути {ExecutablePath}, моделей в каталоге: {ModelCount}")]
-    public static partial void AgentCliDetected(this ILogger logger, string backendId, string version, string executablePath, int modelCount);
+    [LoggerMessage(EventId = 1520, Level = LogLevel.Information, Message = "Обнаружен CLI агента {BackendId} ({Version}) по пути {ExecutablePath}, состояние каталога: {CatalogStatus}, моделей: {ModelCount}")]
+    public static partial void AgentCliDetected(this ILogger logger, string backendId, string version, string executablePath, int modelCount, string catalogStatus);
+
+    [LoggerMessage(EventId = 1523, Level = LogLevel.Warning, Message = "Для перевода выпуска {Version} требуется вход в {BackendId}.")]
+    public static partial void AgentTranslationNeedsSignIn(this ILogger logger, string backendId, string version);
 
     [LoggerMessage(EventId = 1521, Level = LogLevel.Warning, Message = "CLI агента {BackendId} не найден (указанный путь: {ConfiguredPath})")]
     public static partial void AgentCliNotFound(this ILogger logger, string backendId, string configuredPath);

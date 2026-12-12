@@ -340,7 +340,9 @@ public sealed class ChangelogPresentationState : IDisposable
             StopTranslationBanner();
             if (ReferenceEquals(CurrentDocument, document) && ReferenceEquals(CurrentStage, stage))
             {
-                TranslationErrors[key] = $"Ошибка при обработке выпуска: {exception.Message}";
+                TranslationErrors[key] = exception is AgentSignInRequiredException
+                    ? exception.Message
+                    : $"Ошибка при обработке выпуска: {exception.Message}";
                 onRender(document, stage);
                 onStatus($"{statusPrefix} · Ошибка обработки выпуска");
             }

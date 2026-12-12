@@ -57,6 +57,7 @@ public sealed class TranslationAgentViewModel : ObservableObject
         set
         {
             if (!SetProperty(ref field, value ?? "")) return;
+            DetectCommand.Cancel();
             _profileGeneration++;
             Status = "";
             DetectedPath = "";
@@ -108,6 +109,7 @@ public sealed class TranslationAgentViewModel : ObservableObject
 
     private void LoadProfile()
     {
+        DetectCommand.Cancel();
         _profileGeneration++;
         var profile = _profiles.GetValueOrDefault(BackendId) ?? new();
         var backend = AgentBackendFactory.Create(BackendId);
@@ -144,6 +146,8 @@ public sealed class TranslationAgentViewModel : ObservableObject
     {
         var generation = _profileGeneration;
         var path = ExecutablePath.Trim();
+        DetectedPath = "";
+        Models = [];
         if (path.Length > 0 && !System.IO.File.Exists(path))
         {
             _logger.AgentCliNotFound(BackendId, path);
@@ -164,8 +168,11 @@ public sealed class TranslationAgentViewModel : ObservableObject
                 Status = $"Указанный файл не распознан как CLI {backend.DisplayName}. Выберите программу этого агента.";
                 return;
             }
-            var models = cli is null ? [] : await Task.Run(backend.LoadModels, cancellationToken);
+            var catalog = cli is null
+                ? new AgentModelCatalog(AgentModelCatalogStatus.CliNotFound, [])
+                : await Task.Run(() => backend.LoadModelCatalog(cancellationToken), cancellationToken);
             if (!IsCurrent()) return;
+            var models = catalog.Models;
             var model = Model;
             if (models.Count > 0)
                 Models = models.Select(option => option.Id).Concat(string.IsNullOrWhiteSpace(model) ? [] : new[] { model }).Distinct().ToArray();
@@ -178,8 +185,16 @@ public sealed class TranslationAgentViewModel : ObservableObject
             }
             else
             {
-                _logger.AgentCliDetected(BackendId, cli.Version, cli.ExecutablePath, models.Count);
-                Status = $"Найден {backend.DisplayName} {cli.Version}." + (models.Count == 0 ? " Каталог моделей недоступен, ID можно ввести вручную." : "");
+                _logger.AgentCliDetected(BackendId, cli.Version, cli.ExecutablePath, models.Count, catalog.Status.ToString());
+                var found = $"Найден {backend.DisplayName} {cli.Version}.";
+                Status = catalog.Status switch
+                {
+                    AgentModelCatalogStatus.Available => $"{found} Моделей в каталоге {models.Count}.",
+                    AgentModelCatalogStatus.SignInRequired => $"{found} Запустите {backend.CliName} в терминале, войдите в аккаунт и нажмите «Проверить CLI».",
+                    AgentModelCatalogStatus.TimedOut => $"{found} Агент не ответил вовремя. Повторите проверку или введите ID вручную.",
+                    AgentModelCatalogStatus.Empty => $"{found} В каталоге нет моделей. ID можно ввести вручную.",
+                    _ => $"{found} Каталог моделей недоступен. ID можно ввести вручную.",
+                };
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
