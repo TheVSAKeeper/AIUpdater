@@ -99,7 +99,8 @@ internal static partial class Program
         Check(KeepShell.Bootstrap.ThemeManager.Current is { Key: "aiupdater-dark", IsDark: true }, "Custom KeepShell theme was not initialized");
         var basePalette = new ResourceDictionary { Source = new("pack://application:,,,/KeepShell;component/Resources/Themes/Dark.xaml") };
         var appPalette = new ResourceDictionary { Source = new("pack://application:,,,/AIUpdater;component/Resources/Themes/DarkGreen.xaml") };
-        Check(basePalette.Keys.Cast<object>().All(appPalette.Contains), "Custom palette is missing KeepShell tokens");
+        var missing = basePalette.Keys.Cast<object>().Where(key => !appPalette.Contains(key)).ToArray();
+        Check(missing.Length == 0, $"Custom palette is missing KeepShell tokens: {string.Join(", ", missing)}");
 
         var samples = new StackPanel();
         var boxes = new[]

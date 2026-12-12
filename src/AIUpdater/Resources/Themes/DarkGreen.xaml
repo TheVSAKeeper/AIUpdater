@@ -41,5 +41,6 @@
     <SolidColorBrush x:Key="Bg.Selection" Color="#245C40" />
     <SolidColorBrush x:Key="Bg.Overlay" Color="#A60B1411" />
     <SolidColorBrush x:Key="Accent.Focus" Color="#A7F3D0" />
+    <SolidColorBrush x:Key="Meter.Default" Color="#CCE4D6" />
     <x:Null x:Key="Card.Shadow" />
 </ResourceDictionary>
