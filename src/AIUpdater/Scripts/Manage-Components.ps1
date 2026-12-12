@@ -109,8 +109,8 @@ function Compare-PackageVersions
     $rightCore = @($right.Groups['core'].Value.Split('.'))
     for ($i = 0; $i -lt 4; $i++)
     {
-        $a = if ($i -lt $leftCore.Count) { [decimal]$leftCore[$i] } else { 0 }
-        $b = if ($i -lt $rightCore.Count) { [decimal]$rightCore[$i] } else { 0 }
+        $a = if ($i -lt $leftCore.Count) { [decimal]$leftCore[$i] } else { [decimal]0 }
+        $b = if ($i -lt $rightCore.Count) { [decimal]$rightCore[$i] } else { [decimal]0 }
         if ($a -ne $b)
         {
             return $a.CompareTo($b)

@@ -459,6 +459,11 @@ if ($script:commands.Count)
 Write-Output 'PASS: separate install/remove commands, uninstall errors, absent packages, plugin guard, selected-component dispatch, updates do not install absent apps'
 
 foreach ($case in @(
+    @{ Left = '2.56.1'; Right = '2.56.1.2'; Expected = -1 },
+    @{ Left = '2.56.1.2'; Right = '2.56.1'; Expected = 1 },
+    @{ Left = '2.56.1'; Right = '2.56.1.0'; Expected = 0 },
+    @{ Left = '1.2'; Right = '1.2.3'; Expected = -1 },
+    @{ Left = '1.2.3'; Right = '1.2'; Expected = 1 },
     @{ Left = '0.163.0-alpha.5'; Right = '0.163.0-alpha.11'; Expected = -1 },
     @{ Left = '0.163.0-alpha.11'; Right = '0.163.0-alpha.5'; Expected = 1 },
     @{ Left = '0.163.0-alpha.5'; Right = '0.162.1'; Expected = 1 },
