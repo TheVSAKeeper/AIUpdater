@@ -17,6 +17,12 @@
 
 ![Фильтр активных задач](updates-active.png)
 
+## Обнаружено
+
+У найденной установки видны версия, расположение и доступные действия. Колокольчик отмечает компоненты, добавленные в общую проверку.
+
+![Обнаруженные программы и окружения](discovery.png)
+
 ## Каталог .NET
 
 У каждой ветки видны срок поддержки и установленные пакеты. Для пакета показаны его владелец и доступное действие.
@@ -72,7 +78,7 @@ dotnet run --project tests/AIUpdater.InterfaceChecks -c Release -- artifacts/int
 ```
 
 В `artifacts/gallery` будут PNG, список кадров `index.json` и отчёт привязок `binding-errors.json`.
-Для этой страницы взяты кадры `updates`, `dotnet`, `changelog`, `logs`, `settings` и `confirmation` в теме `aiupdater-dark`,
+Для этой страницы взяты кадры `updates`, `discovery`, `dotnet`, `changelog`, `logs`, `settings` и `confirmation` в теме `aiupdater-dark`,
 а также `appearance-light.png` и `about-dark.png`. Два снимка хода работы находятся в `artifacts/interface-check`
 под именами `parallel-updates-1200-100.png` и `parallel-active-1200-100.png`.
 Перед публикацией проверьте снимки вручную. В логах и диагностике могут быть пути и сведения о компьютере.
