@@ -353,7 +353,8 @@ function Invoke-CheckStage
             switch ($state.Status)
             {
                 'INSTALLED' { Test-NpmPackageUpdate $Stage $state.PackageName $state.Version $state.NpmOptions }
-                'UNMANAGED' { Write-CheckResult $Stage 'UNKNOWN' $state.Detail (Get-ToolVersion $definition.Tool) -Info $state.Detail }
+                'UNMANAGED' { Write-CheckResult $Stage 'UNKNOWN' $state.Detail (Get-ToolVersion $definition.Tool) -Info $state.Detail -ReadOnly }
+                'ERROR' { Write-CheckResult $Stage 'ERROR' $state.Detail $state.Version -Info $state.Detail -ReadOnly }
                 default { Write-CheckResult $Stage $state.Status $state.Detail -Info $state.Detail }
             }
         }

@@ -331,6 +331,89 @@ function Get-NpmGlobalPackageVersion
     return $null
 }
 
+function Get-NpmPrefix
+{
+    $result = Invoke-CommandCapture 'npm' @('prefix', '-g') -NoLogCommand
+    $path = "$($result.Text)".Trim()
+    if ($result.ExitCode -ne 0 -or $path -notmatch '^[A-Za-z]:\\[^\r\n]+$')
+    {
+        throw 'Не удалось определить активный каталог npm.'
+    }
+    return [IO.Path]::GetFullPath($path).TrimEnd('\')
+}
+
+function Get-NvmShimPrefix
+{
+    param([string]$Path)
+    $directory = [IO.Path]::GetDirectoryName($Path)
+    $nvm = Get-Command nvm -ErrorAction SilentlyContinue
+    if (-not $nvm -or -not $nvm.Source) { throw 'Не найден NVM для проверки активной команды.' }
+    $homeDir = [IO.Path]::GetDirectoryName($nvm.Source)
+    $shim = Join-Path $homeDir '.shim'
+    if ($directory -eq (Join-Path $homeDir '.nodejs'))
+    {
+        $link = Get-Item -LiteralPath $directory -Force -ErrorAction Stop
+        if (-not ($link.Attributes -band [IO.FileAttributes]::ReparsePoint) -or @($link.Target)[0] -ne $shim)
+        {
+            throw 'Путь активной команды не совпадает с каталогом прокси NVM.'
+        }
+    }
+    elseif ($directory -ne $shim) { throw 'Не удалось сопоставить команду с NVM.' }
+    foreach ($tool in 'node','npm')
+    {
+        $command = Get-Command $tool -ErrorAction SilentlyContinue
+        if (-not $command -or $command.Source -ne (Join-Path $directory "$tool.exe"))
+        {
+            throw 'Node.js и npm запускаются из разных каталогов. Проверьте PATH.'
+        }
+    }
+    if ((Get-DevelopmentToolOwner 'Node.js LTS') -ne 'nvm') { throw 'Не подтверждена активная установка NVM.' }
+    $proxyHash = (Get-FileHash -LiteralPath (Join-Path $homeDir 'proxy.exe') -Algorithm SHA256 -ErrorAction Stop).Hash
+    foreach ($file in $Path,(Join-Path $directory 'npm.exe'))
+    {
+        if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $proxyHash)
+        {
+            throw 'Исполняемый файл отличается от прокси NVM.'
+        }
+    }
+    $version = Get-ToolVersion 'node'
+    $prefix = Get-NpmPrefix
+    if ($version -notmatch '^\d+\.\d+\.\d+$' -or $prefix -ne (Join-Path $homeDir "installs\v$version"))
+    {
+        throw 'Глобальный каталог npm не соответствует активной версии Node.js.'
+    }
+    return $prefix
+}
+
+function Get-OpenCodeShimState
+{
+    param([string]$Path, [string[]]$Packages)
+    $version = $null
+    try
+    {
+        $prefix = Get-NvmShimPrefix $Path
+        $state = Get-NpmGlobalPackageState $Packages @('--prefix', $prefix)
+        if ($state.Status -eq 'ERROR') { return $state }
+        if ($state.Status -ne 'INSTALLED') { throw 'В активном каталоге NVM нет пакета OpenCode.' }
+        $module = Join-Path $prefix "node_modules\$($state.PackageName)"
+        $manifest = Get-Content -LiteralPath (Join-Path $module 'package.json') -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        $bin = $manifest.bin.opencode
+        if ($manifest.name -cne $state.PackageName -or $manifest.version -cne $state.Version -or
+            $bin -isnot [string] -or $bin -notmatch '^(\./)?bin/opencode(\.exe)?$' -or
+            -not (Test-Path -LiteralPath (Join-Path $module $bin) -PathType Leaf))
+        {
+            throw 'Манифест OpenCode не подтверждает исполняемый файл в активном каталоге npm.'
+        }
+        $version = Get-ToolVersion 'opencode'
+        if ($version -ne $state.Version) { throw 'Версия активной команды OpenCode не совпадает с версией пакета npm.' }
+        return $state
+    }
+    catch
+    {
+        return [pscustomobject]@{Status='ERROR'; Version=$version; Detail=$_.Exception.Message}
+    }
+}
+
 function Get-OpenCodeNpmState
 {
     param($Definition)
@@ -344,6 +427,10 @@ function Get-OpenCodeNpmState
 
     $unmanaged = [pscustomobject]@{ Status = 'UNMANAGED'; Detail = 'Активная команда OpenCode установлена вне npm. Используйте её способ установки.' }
     $path = $command.Source
+    if ($path -match '\\\.(shim|nodejs)\\opencode\.exe$')
+    {
+        return Get-OpenCodeShimState $path $packages
+    }
     if (-not $path -or -not [IO.Path]::IsPathRooted($path) -or
         [IO.Path]::GetFileName($path) -notin @('opencode.ps1', 'opencode.cmd', 'opencode'))
     {
