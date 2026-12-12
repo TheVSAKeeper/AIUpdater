@@ -35,6 +35,21 @@ function Invoke-WebRequest
     return [pscustomobject]@{Content=($script:manifest | ConvertTo-Json -Depth 8)}
 }
 function Get-DevelopmentSdkVersions { if ($script:installCount) { return $script:after }; return $script:installed }
+function Start-DotNetSdkMetadataRequest
+{
+    param($Client, $Uri)
+    if ($Client.Timeout.TotalSeconds -ne 30) { throw 'SDK metadata timeout changed' }
+    $script:startedRequests++
+    $pending = [pscustomobject]@{ Text = (Invoke-WebRequest -Uri $Uri).Content }
+    $pending | Add-Member -MemberType ScriptMethod -Name GetAwaiter -Value {
+        if ($script:expectedRequests -and $script:startedRequests -ne $script:expectedRequests)
+        {
+            throw 'The first metadata response was awaited before all independent requests were issued'
+        }
+        return [Threading.Tasks.Task]::FromResult([string]$this.Text).GetAwaiter()
+    }
+    return $pending
+}
 function Assert-DevelopmentSdkInstallOwner {}
 function Write-Log { param($Message) $script:messages.Add($Message) }
 function Get-FileHash { param($LiteralPath,$Algorithm) return [pscustomobject]@{Hash=$script:hash} }
@@ -283,7 +298,11 @@ try
             return [pscustomobject]@{ ExitCode = 0 }
         }
 
+        $script:startedRequests = 0
+        $script:expectedRequests = 3
         $multiPlan = @(Get-DevelopmentSdkPlan (Get-DevelopmentSdkVersions))
+        if ($script:startedRequests -ne 3) { throw 'Expected three independent SDK metadata requests' }
+        $script:expectedRequests = 0
         if ($multiPlan.Count -ne 3 -or @($multiPlan | Where-Object Update).Count -ne 3) { throw 'Multi-channel SDK plan failed across 8.0, 10.0 and 11.0' }
 
         $script:progressMessages.Clear()

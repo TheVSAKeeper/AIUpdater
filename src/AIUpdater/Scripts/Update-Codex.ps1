@@ -165,6 +165,8 @@ function Invoke-CommandCapture
     }
     $mutex = [Threading.Mutex]::new($false, 'Local\AIUpdater.Winget')
     $acquired = $false
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $waitMs = $null
     try
     {
         try
@@ -179,6 +181,7 @@ function Invoke-CommandCapture
         {
             throw 'Timed out waiting for another winget query'
         }
+        $waitMs = $timer.ElapsedMilliseconds
         $result = Invoke-CommandCaptureCore @PSBoundParameters
         if ($result.ExitCode -eq -1978335231)
         {
@@ -195,6 +198,10 @@ function Invoke-CommandCapture
             $mutex.ReleaseMutex()
         }
         $mutex.Dispose()
+        if ($null -ne $waitMs)
+        {
+            Write-Log "WinGet $($Arguments[0]): waitMs=$waitMs, commandMs=$($timer.ElapsedMilliseconds - $waitMs)"
+        }
     }
 }
 
@@ -1584,6 +1591,7 @@ function Invoke-UpdateStep
     )
 
     Write-Log "=== $Name ==="
+    $stepTimer = [Diagnostics.Stopwatch]::StartNew()
     $failureBeforeStep = $script:FailureCount
     try
     {
@@ -1603,6 +1611,7 @@ function Invoke-UpdateStep
             Write-AppxEvents
         }
     }
+    Write-Log "Stage timing: $Name, elapsedMs=$($stepTimer.ElapsedMilliseconds)"
     if ($script:FailureCount -gt $failureBeforeStep)
     {
         Write-Log "=== FAILED: $Name ==="

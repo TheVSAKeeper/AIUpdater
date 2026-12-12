@@ -203,6 +203,12 @@ function Invoke-CommandCapture
     throw "Check-only mode attempted an unexpected command: $FilePath $( $Arguments -join ' ' )"
 }
 
+function Start-DotNetSdkMetadataRequest
+{
+    param($Client, $Uri)
+    return [Threading.Tasks.Task]::FromResult([string](Invoke-WebRequest -Uri $Uri).Content)
+}
+
 function Invoke-WebRequest
 {
     param($Uri, [switch]$UseBasicParsing, $TimeoutSec, $ErrorAction)

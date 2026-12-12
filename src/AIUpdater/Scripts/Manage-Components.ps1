@@ -935,21 +935,62 @@ function Assert-DevelopmentUpdateAllowed
     }
 }
 
+function Start-DotNetSdkMetadataRequest
+{
+    param($Client, [uri]$Uri)
+    return $Client.GetStringAsync($Uri)
+}
+
+function Get-DotNetSdkMetadata
+{
+    param([string[]]$Channels)
+    Add-Type -AssemblyName System.Net.Http
+    $handler = [Net.Http.HttpClientHandler]::new()
+    $handler.AutomaticDecompression = [Net.DecompressionMethods]::GZip -bor [Net.DecompressionMethods]::Deflate
+    if ($handler.PSObject.Properties['MaxConnectionsPerServer']) { $handler.MaxConnectionsPerServer = $Channels.Count }
+    $client = [Net.Http.HttpClient]::new($handler)
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    try
+    {
+        $client.Timeout = [TimeSpan]::FromSeconds(30)
+        $pending = @{}
+        foreach ($channel in $Channels)
+        {
+            if ($channel -notmatch '^\d+\.\d+$') { throw 'Invalid .NET SDK channel' }
+            Publish-DotNetProgress "Получение метаданных канала .NET $channel..."
+            $uri = "https://builds.dotnet.microsoft.com/dotnet/release-metadata/$channel/releases.json"
+            $pending[$channel] = Start-DotNetSdkMetadataRequest $client $uri
+        }
+        $responses = @{}
+        foreach ($channel in $Channels)
+        {
+            try { $responses[$channel] = $pending[$channel].GetAwaiter().GetResult() }
+            catch { throw "Не удалось получить метаданные .NET $channel. $($_.Exception.Message)" }
+        }
+        return $responses
+    }
+    finally
+    {
+        $client.Dispose()
+        Write-Log "SDK metadata: channels=$($Channels.Count), elapsedMs=$($timer.ElapsedMilliseconds)"
+    }
+}
+
 function Get-DevelopmentSdkPlan
 {
     param([string[]]$Installed)
     if (-not $Installed.Count) { return @() }
     $rid = (Get-DotNetWindowsArchitecture).Rid
-    foreach ($channelGroup in ($Installed | Group-Object { $v = [version]$_; "$($v.Major).$($v.Minor)" }))
+    $groups = @($Installed | Group-Object { $v = [version]$_; "$($v.Major).$($v.Minor)" } | Sort-Object { [version]$_.Name })
+    $documents = Get-DotNetSdkMetadata $groups.Name
+    foreach ($channelGroup in $groups)
     {
         $channel = $channelGroup.Name
-        Publish-DotNetProgress "Получение метаданных канала .NET $channel..."
-        $response = Invoke-WebRequest -Uri "https://builds.dotnet.microsoft.com/dotnet/release-metadata/$channel/releases.json" -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop
-        $metadata = $response.Content | ConvertFrom-Json -ErrorAction Stop
+        $metadata = $documents[$channel] | ConvertFrom-Json -ErrorAction Stop
         if ($metadata.'channel-version' -ne $channel -or -not $metadata.releases) { throw "Invalid .NET $channel release metadata" }
         $published = @($metadata.releases | ForEach-Object { @($_.sdk) + @($_.sdks) } |
             Where-Object { $_ -and $_.version -match "^$([regex]::Escape($channel))\.[0-9]+$" })
-        foreach ($group in ($channelGroup.Group | Group-Object { [math]::Floor(([version]$_).Build / 100) }))
+        foreach ($group in ($channelGroup.Group | Group-Object { [math]::Floor(([version]$_).Build / 100) } | Sort-Object { [int]$_.Name }))
         {
             $current = $group.Group | Sort-Object { [version]$_ } -Descending | Select-Object -First 1
             $release = $published | Where-Object { [math]::Floor(([version]$_.version).Build / 100) -eq [int]$group.Name } |
