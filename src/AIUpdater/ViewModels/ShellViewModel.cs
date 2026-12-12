@@ -17,6 +17,7 @@ public sealed class ShellViewModel : ShellViewModelBase, IAppNavigator, IDisposa
     private readonly IUpdaterDialogs _dialogs;
     private readonly PerformanceMonitor _monitor;
     private readonly ILogger _logger;
+    private ToastViewModel? _operationResult;
 
     public ShellViewModel(MainViewModel updates, DotNetViewModel dotnet, ChangelogViewModel changelog,
         LogsViewModel appLogs, DiagnosticsViewModel diagnostics, PerformanceMonitor monitor, SettingsViewModel settings,
@@ -104,6 +105,8 @@ public sealed class ShellViewModel : ShellViewModelBase, IAppNavigator, IDisposa
 
     private void OnPreferencesChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ShellPreferences.EnableToastNotifications) && !Preferences.EnableToastNotifications)
+            DismissOperationResult();
         if (e.PropertyName == nameof(ShellPreferences.NavCollapsed)) IsNavCollapsed = Preferences.NavCollapsed;
         OnPropertyChanged(nameof(EffectivePageHeader));
         OnPropertyChanged(nameof(ContentMargin));
@@ -115,20 +118,23 @@ public sealed class ShellViewModel : ShellViewModelBase, IAppNavigator, IDisposa
         {
             _monitor.SetPhase(Updates.IsRunning ? "обновление" : null);
             OnPropertyChanged(nameof(IsBusy));
+            DismissOperationResult();
             if (!Updates.IsRunning && Preferences.EnableToastNotifications)
             {
-                if (Updates.LastRunHadErrors)
-                {
-                    Toasts.Show("Операция завершилась с ошибками.", "Открыть журнал",
-                        () => Navigate(SectionKey.Logs), StatusSeverity.Error);
-                }
-                else
-                {
-                    Toasts.Show(Updates.OverallStatusText);
-                }
+                _operationResult = Updates.LastRunHadErrors
+                    ? Toasts.Show("Операция завершилась с ошибками.", "Открыть журнал",
+                        () => Navigate(SectionKey.Logs), StatusSeverity.Error)
+                    : Toasts.Show(Updates.OverallStatusText);
             }
         }
         if (e.PropertyName == nameof(MainViewModel.StatusCaption)) OnPropertyChanged(nameof(OperationCaption));
+    }
+
+    private void DismissOperationResult()
+    {
+        if (_operationResult is null) return;
+        Toasts.DismissCommand.Execute(_operationResult);
+        _operationResult = null;
     }
 
     public override async Task<bool> RequestCloseAsync()

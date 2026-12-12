@@ -79,18 +79,26 @@ internal static partial class Program
         {
             if (args.Action == NotifyCollectionChangedAction.Add) added.AddRange(args.NewItems!.Cast<ToastViewModel>());
         }
+        var independent = shell.Toasts.Show("Проверка сохранения настроек");
         shell.Toasts.Toasts.CollectionChanged += Observe;
         try
         {
             foreach (var enabled in new[] { false, true })
             {
                 shell.Preferences.EnableToastNotifications = enabled;
+                if (!enabled)
+                    Check(shell.Toasts.Toasts.SequenceEqual([independent]), "Disabling results dismissed unrelated messages or left a stale result");
                 Await(shell.Updates.RunUpdaterAsync(stage, "Update", true));
                 Check(stage.Status == "Ошибка проверки" && shell.Updates.OverallStatusText.Contains("Ошибок проверки: 1"),
                     "Check completion overwrote its failure result");
                 Check(added.Count == (enabled ? 1 : 0), "Notification setting ignored or duplicate result shown");
             }
-            var toast = added.Single();
+            var first = added.Single();
+            var nextRun = shell.Updates.RunUpdaterAsync(stage, "Update", true);
+            Check(!shell.Toasts.Toasts.Contains(first), "A stale result covers the next operation");
+            Await(nextRun);
+            Check(added.Count == 2, "A new result was suppressed or duplicated");
+            var toast = added.Last();
             Check(toast is { Severity: StatusSeverity.Error, HasAction: true }, "Failure has no notification action");
             toast.ActionCommand!.Execute(null);
             Check(shell.Selected?.Key == SectionKey.Logs, "Notification did not open the operation log");
@@ -98,6 +106,7 @@ internal static partial class Program
         finally
         {
             shell.Toasts.Toasts.CollectionChanged -= Observe;
+            shell.Toasts.DismissCommand.Execute(independent);
         }
     }
 
