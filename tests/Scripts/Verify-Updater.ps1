@@ -23,7 +23,7 @@ function Invoke-CommandCapture
     param($FilePath, $Arguments, $WorkingDirectory, [switch]$NoLogCommand)
     if ($FilePath -eq 'claude')
     {
-        return [pscustomobject]@{ ExitCode = 0; Text = '[{"id":"missing@market","scope":"project","projectPath":"C:\\AIUpdater-nonexistent-test-project"},{"id":"valid@market","scope":"user","version":"1"}]' }
+        return [pscustomobject]@{ ExitCode = 0; Text = '[{"id":"missing@market","scope":"project","projectPath":"C:\\AIUpdater-nonexistent-test-project"},{"id":"valid@market","scope":"user","version":"1"},{"id":"built-in@builtin","scope":"user"},{"id":"company@market","scope":"managed"},{"id":"other@market","scope":"local","projectPath":"."}]' }
     }
     return [pscustomobject]@{ ExitCode = $script:wingetExitCode; Text = 'mock winget result' }
 }
@@ -34,9 +34,9 @@ if ($script:HadFailure)
 {
     throw 'Missing project directory incorrectly fails the update'
 }
-if ($script:commands -match 'missing@market')
+if ($script:commands -match 'missing@market|@builtin|company@market|other@market')
 {
-    throw 'Attempted update in missing project'
+    throw 'Attempted update of a bundled or managed plugin or in an invalid project'
 }
 if (-not ($script:commands -match 'valid@market'))
 {
@@ -45,6 +45,27 @@ if (-not ($script:commands -match 'valid@market'))
 if (-not ($script:messages -match 'project directory no longer exists'))
 {
     throw 'Missing project was not reported'
+}
+& {
+    function Invoke-CommandCapture
+    {
+        param($FilePath, $Arguments, [switch]$NoLogCommand)
+        if (-not $NoLogCommand -or $FilePath -ne 'codex') { throw 'Unexpected plugin dispatch' }
+        $text = switch ($Arguments -join ' ')
+        {
+            'plugin marketplace upgrade --json' { '{"source":"fixture-private-field"}' }
+            'plugin list --json' { '{"installed":[{"pluginId":"fixture-private-field"}]}' }
+            default { throw 'Unexpected plugin command' }
+        }
+        return [pscustomobject]@{ ExitCode=$code; Text=$text }
+    }
+    $code = 0
+    Update-CodexPlugins
+    if ($script:messages -match 'fixture-private-field' -or -not ($script:messages -match 'Installed Codex plugin count: 1')) { throw 'Inventory details leaked' }
+    $code = 1
+    $blocked = $false
+    try { Update-CodexPlugins } catch { $blocked = $true }
+    if (-not $blocked) { throw 'Failed marketplace refresh was reported as success' }
 }
 
 $script:wingetExitCode = 0
@@ -251,8 +272,11 @@ if ($developmentResults.Count -ne 6 -or @($developmentResults | Where-Object { -
     throw 'Development vendor dispatch crossed the component boundary'
 }
 $script:messages.Clear()
-$script:pluginTestText = 'invalid json'
+$script:pluginTestText = '{"installed":[{"pluginId":"first","privateData":"fixture-private-field"}]}'
 Invoke-CheckStage 'Codex plugins'
+$script:pluginTestText = 'invalid json fixture-private-field'
+Invoke-CheckStage 'Codex plugins'
+if ($script:messages -match 'fixture-private-field') { throw 'Private plugin data was written to a log' }
 if (-not ($script:messages -contains '=== CHECK UNKNOWN: Codex plugins ==='))
 {
     throw 'Invalid plugin output was marked as a direct update'

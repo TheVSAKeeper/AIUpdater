@@ -247,12 +247,11 @@ function Test-PluginsUpdate
     $result = Invoke-CommandCapture -FilePath $Tool -Arguments @('plugin', 'list', '--json') -NoLogCommand
     if ($result.ExitCode -ne 0)
     {
-        throw "Could not list plugins: $( $result.Text )"
+        throw "Не удалось получить список плагинов $Tool. Проверьте запуск команды plugin list."
     }
-    Write-Log "Installed plugins: $( $result.Text )"
     try
     {
-        $plugins = $result.Text | ConvertFrom-Json
+        $plugins = $result.Text | ConvertFrom-Json -ErrorAction Stop
         if ($Tool -eq 'codex')
         {
             if ($null -eq $plugins -or $plugins.installed -isnot [array])
@@ -269,11 +268,11 @@ function Test-PluginsUpdate
             }
             $count = @($plugins | Where-Object { $null -ne $_ }).Count
         }
-        Write-CheckResult $Stage 'DIRECT' 'Plugin comparison requires a marketplace refresh; use the Update action' -Info "Плагинов: $count"
+        Write-CheckResult $Stage 'DIRECT' "Installed plugin count: $count. Comparison requires a marketplace refresh." -Info "Плагинов: $count"
     }
     catch
     {
-        Write-CheckResult $Stage 'UNKNOWN' "Could not parse installed plugins: $( $_.Exception.Message )" -Info 'Не удалось прочитать список плагинов'
+        Write-CheckResult $Stage 'UNKNOWN' 'Could not parse the installed plugin list' -Info 'Не удалось прочитать список плагинов'
     }
 }
 

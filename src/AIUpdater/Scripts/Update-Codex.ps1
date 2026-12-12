@@ -1310,34 +1310,24 @@ function Update-CodexPlugins
         return
     }
 
-    Invoke-LoggedCommand -FilePath 'codex' -Arguments @('plugin', 'marketplace', 'upgrade', '--json')
+    $refresh = Invoke-CommandCapture -FilePath 'codex' -Arguments @('plugin', 'marketplace', 'upgrade', '--json') -NoLogCommand
+    if ($refresh.ExitCode -ne 0) { throw 'Не удалось обновить каталоги плагинов Codex.' }
 
     $result = Invoke-CommandCapture -FilePath 'codex' -Arguments @('plugin', 'list', '--json') -NoLogCommand
     if ($result.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($result.Text))
     {
-        Write-Log "Could not read Codex plugin list: exit code $( $result.ExitCode )"
-        return
+        throw 'Не удалось получить список плагинов Codex после обновления каталогов.'
     }
 
     try
     {
-        $pluginList = $result.Text | ConvertFrom-Json
-        foreach ($plugin in $pluginList.installed)
-        {
-            $state = if ($plugin.enabled)
-            {
-                'enabled'
-            }
-            else
-            {
-                'disabled'
-            }
-            Write-Log "Codex plugin installed: $( $plugin.pluginId ), version $( $plugin.version ), $state"
-        }
+        $pluginList = $result.Text | ConvertFrom-Json -ErrorAction Stop
+        if ($pluginList.installed -isnot [array]) { throw 'Missing plugin inventory' }
+        Write-Log "Installed Codex plugin count: $($pluginList.installed.Count)"
     }
     catch
     {
-        Write-Log "Failed to parse Codex plugin list: $( $_.Exception.Message )"
+        throw 'Не удалось прочитать список плагинов Codex после обновления каталогов.'
     }
 
     Write-Log 'Codex plugin marketplaces refreshed. Installed bundled/runtime plugin versions are updated by Codex desktop/CLI updates.'
@@ -1356,14 +1346,14 @@ function Update-ClaudePlugins
     $result = Invoke-CommandCapture -FilePath 'claude' -Arguments @('plugin', 'list', '--json') -NoLogCommand
     if ($result.ExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($result.Text))
     {
-        Write-Log "Could not read Claude plugin list: exit code $( $result.ExitCode )"
-        return
+        throw 'Не удалось получить список плагинов Claude после обновления каталогов.'
     }
 
     $plugins = @()
     try
     {
-        $parsedPlugins = $result.Text | ConvertFrom-Json
+        if (-not $result.Text.TrimStart().StartsWith('[')) { throw 'Missing plugin inventory' }
+        $parsedPlugins = $result.Text | ConvertFrom-Json -ErrorAction Stop
         foreach ($plugin in $parsedPlugins)
         {
             $plugins += $plugin
@@ -1371,8 +1361,7 @@ function Update-ClaudePlugins
     }
     catch
     {
-        Write-Log "Failed to parse Claude plugin list: $( $_.Exception.Message )"
-        return
+        throw 'Не удалось прочитать список плагинов Claude.'
     }
 
     foreach ($plugin in $plugins)
@@ -1386,9 +1375,14 @@ function Update-ClaudePlugins
             continue
         }
 
-        if ($scope -eq 'managed')
+        if ($pluginId -match '@builtin$' -or $scope -in @('builtin', 'managed'))
         {
-            Write-Log "Claude plugin skipped because it is managed: $pluginId"
+            Write-Log "Claude plugin is managed externally: $pluginId"
+            continue
+        }
+        if ($scope -notin @('user', 'local', 'project') -or $pluginId -match '^[-\s]|[\r\n]')
+        {
+            Write-Log 'Claude plugin skipped because its name or scope is invalid'
             continue
         }
 
@@ -1397,7 +1391,7 @@ function Update-ClaudePlugins
             $workingDirectory = [string]$plugin.projectPath
         }
 
-        if (($scope -eq 'project' -or $scope -eq 'local') -and -not $workingDirectory)
+        if ($scope -in @('project','local') -and $workingDirectory -notmatch '^(?:[a-z]:[\\/]|\\\\[^\\]+\\[^\\]+)')
         {
             Write-Log "Claude plugin skipped because project path is unknown: $pluginId ($scope)"
             continue
@@ -1405,7 +1399,7 @@ function Update-ClaudePlugins
 
         if ($workingDirectory -and -not (Test-Path -LiteralPath $workingDirectory -PathType Container))
         {
-            Write-Log "Claude plugin skipped because project directory no longer exists: $pluginId ($scope), $workingDirectory"
+            Write-Log "Claude plugin skipped because project directory no longer exists: $pluginId ($scope)"
             continue
         }
 
