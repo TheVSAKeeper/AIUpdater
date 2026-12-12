@@ -10,6 +10,7 @@ using KeepShell.Updates;
 using KeepShell.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using System.Net.Http;
 
 namespace AIUpdater.Services;
 
@@ -42,7 +43,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IChangelogRepository>(provider => new FileChangelogRepository(
             paths.ChangelogDirectory,
             provider.GetRequiredService<ILogger<FileChangelogRepository>>()));
-        services.AddSingleton<IChangelogContentFetcher, ChangelogContentFetcher>();
+        services.AddHttpClient(nameof(ChangelogContentFetcher), ChangelogContentFetcher.ConfigureClient)
+            .ConfigurePrimaryHttpMessageHandler(ChangelogContentFetcher.CreateHandler);
+        services.AddSingleton<IChangelogContentFetcher>(provider => new ChangelogContentFetcher(
+            provider.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(ChangelogContentFetcher)),
+            provider.GetRequiredService<ILogger<ChangelogContentFetcher>>()));
         services.AddSingleton<TranslationAgentSettings>();
         services.AddSingleton<TranslationAgentViewModel>();
         services.AddSingleton<IChangelogTranslator, AgentChangelogTranslator>();

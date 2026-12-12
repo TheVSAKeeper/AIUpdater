@@ -727,11 +727,14 @@ internal static partial class Program
         var releases = new ReleaseResponses();
         var links = new ReleaseLinks();
         var discovery = new DiscoveryFixture { Folder = output };
+        var metadata = new ChangelogResponses(System.Net.HttpStatusCode.OK, Services.Discovery.DiscoveryMetadata.Nvm, "{}");
         var appPaths = new AIUpdater.Bootstrap.AppPaths(Path.Combine(output, "app-data-" + Guid.NewGuid().ToString("N")), AppContext.BaseDirectory);
         using var provider = App.ConfigureServices(settings, logging, appPaths,
             services =>
             {
                 services.AddSingleton<IChangelogContentFetcher>(stubFetcher);
+                foreach (var name in new[] { string.Empty, nameof(ChangelogContentFetcher) })
+                    services.AddHttpClient(name).ConfigurePrimaryHttpMessageHandler(() => metadata);
                 services.AddSingleton<Services.Discovery.IDiscoveryScanner>(discovery);
                 services.AddSingleton<KeepShell.Services.Platform.IFilePicker>(discovery);
                 services.AddHttpClient(KeepShell.Updates.GitHubReleaseSource.HttpClientName)
@@ -744,6 +747,11 @@ internal static partial class Program
                     () => @"C:\Program Files\dotnet\dotnet.exe",
                     sp.GetRequiredService<ILogger<DotNetPackageService>>()));
             });
+        var productionFetcher = provider.GetServices<IChangelogContentFetcher>().OfType<ChangelogContentFetcher>().Single();
+        Await(productionFetcher.DownloadUrlAsync(Services.Discovery.DiscoveryMetadata.Nvm, default));
+        Check(metadata.Requests.Count == 1 && metadata.UserAgent?.Contains("AIUpdater") == true,
+            "The application sent a GitHub request without its User-Agent");
+        Console.WriteLine("PASS: real application HTTP registration sends its product name to GitHub");
         var window = provider.GetRequiredService<MainWindow>();
         var shell = window.ViewModel;
         var viewModel = shell.Updates;

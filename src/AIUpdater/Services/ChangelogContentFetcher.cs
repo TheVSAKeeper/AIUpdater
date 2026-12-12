@@ -218,12 +218,19 @@ public sealed class ChangelogContentFetcher : IChangelogContentFetcher
 
     private static HttpClient CreateClient()
     {
-        var client = new HttpClient(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All })
-            { Timeout = TimeSpan.FromSeconds(25), MaxResponseContentBufferSize = MaxResponseBufferBytes };
-
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AIUpdater/1.0");
-        client.DefaultRequestHeaders.Accept.ParseAdd("application/json, text/plain, text/html, application/xhtml+xml, application/xml;q=0.9, */*;q=0.8");
+        var client = new HttpClient(CreateHandler()) { Timeout = TimeSpan.FromSeconds(25) };
+        ConfigureClient(client);
         return client;
+    }
+
+    internal static HttpMessageHandler CreateHandler() =>
+        new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All };
+
+    internal static void ConfigureClient(HttpClient client)
+    {
+        client.MaxResponseContentBufferSize = MaxResponseBufferBytes;
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("AIUpdater");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/json, text/plain, text/html, application/xhtml+xml, application/xml;q=0.9, */*;q=0.8");
     }
 
     private async Task<string> LoadAgyChangelogAsync(CancellationToken cancellationToken)

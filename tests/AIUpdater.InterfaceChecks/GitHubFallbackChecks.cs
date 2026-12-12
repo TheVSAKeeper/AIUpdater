@@ -67,6 +67,7 @@ internal static partial class Program
     private sealed class ChangelogResponses(HttpStatusCode status, string atomUrl, string feed) : HttpMessageHandler
     {
         public List<string> Requests { get; } = [];
+        public string? UserAgent { get; private set; }
         public string? ReceivedTag { get; private set; }
         public string AtomContent { get; set; } = feed;
         public bool AdvertiseRetry { get; init; } = true;
@@ -75,6 +76,7 @@ internal static partial class Program
         {
             cancellationToken.ThrowIfCancellationRequested();
             Requests.Add(request.RequestUri!.AbsoluteUri);
+            UserAgent = request.Headers.UserAgent.ToString();
             if (request.RequestUri.AbsoluteUri == atomUrl)
             {
                 Check(!request.Headers.IfNoneMatch.Any(), "API ETag was forwarded to Atom");
