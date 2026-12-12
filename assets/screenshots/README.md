@@ -1,7 +1,7 @@
-﻿# AIUpdater v3
+﻿# Интерфейс AIUpdater
 
-Актуальный интерфейс с четырьмя разделами KeepShell. Кадры получены из WPF-приложения;
-для сцен выполнения используются тестовые процессы с демонстрационным выводом, без установки обновлений.
+Снимки сделаны в окне WPF на тестовых данных. Во время съёмки проверки и обновления
+имитируются, установленные программы остаются без изменений.
 
 ## Обновления
 
@@ -16,6 +16,12 @@
 «Только в работе» показывает активные задачи всех групп вместе.
 
 ![Фильтр активных задач](updates-active.png)
+
+## Каталог .NET
+
+У каждой ветки видны срок поддержки и установленные пакеты. Для пакета показаны его владелец и доступное действие.
+
+![Каталог SDK и сред выполнения](dotnet.png)
 
 ## Что нового
 
@@ -35,9 +41,13 @@
 
 ![Настройки перевода](settings-translation.png)
 
-Общий масштаб, заголовки страниц и панель навигации.
+Внешний вид можно оценить по миниатюрам. На снимке выбрана светлая тема и включены уведомления.
 
 ![Настройки внешнего вида](settings-appearance.png)
+
+Проверка версии AIUpdater запускается отдельно от проверки компонентов.
+
+![Проверка обновлений приложения в тёмной теме](settings-about.png)
 
 ## Подтверждение удаления
 
@@ -47,14 +57,24 @@
 
 ## Как обновить кадры
 
-Галерея создаёт автономные демонстрационные данные и не запускает обновления или запросы к моделям:
+В корне AIUpdater с [подключённой командой ks](../../CONTRIBUTING.md#работа-через-ks) выполните
 
 ```powershell
-dotnet run --project src/AIUpdater/AIUpdater.csproj -c Release -- --gallery artifacts/gallery --size 1280x860
+ks gallery --themes aiupdater-dark,light,dark --size 1200x800
+ks test
 ```
 
-Результаты находятся в `artifacts/gallery`: PNG, индекс кадров и отчёт привязок `binding-errors.json`.
-Сцены параллельного выполнения снимает штатная проверка `build/verify.ps1` в `artifacts/interface-check`.
-Перед публикацией кадры нужно просмотреть и убрать персональные данные из журналов и путей.
+В отдельной копии достаточно .NET SDK. Для галереи не нужны права администратора и сервер MCP.
+
+```powershell
+dotnet run --project tools/AIUpdater.Inspector -c Release -- --gallery artifacts/gallery --themes aiupdater-dark,light,dark --size 1200x800
+dotnet run --project tests/AIUpdater.InterfaceChecks -c Release -- artifacts/interface-check
+```
+
+В `artifacts/gallery` будут PNG, список кадров `index.json` и отчёт привязок `binding-errors.json`.
+Для этой страницы взяты кадры `updates`, `dotnet`, `changelog`, `logs`, `settings` и `confirmation` в теме `aiupdater-dark`,
+а также `appearance-light.png` и `about-dark.png`. Два снимка хода работы находятся в `artifacts/interface-check`
+под именами `parallel-updates-1200-100.png` и `parallel-active-1200-100.png`.
+Перед публикацией проверьте снимки вручную. В логах и диагностике могут быть пути и сведения о компьютере.
 
 [На главную](../../README.md) · [Руководство](../../GUIDE.md)

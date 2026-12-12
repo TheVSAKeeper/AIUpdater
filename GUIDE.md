@@ -126,9 +126,43 @@ ChatGPT / Codex проверяется через API Microsoft Store. Store м�
 - **Где лежат файлы**: все журналы запусков, `LastResults.json` и снимки `.NET SDK` записываются в `%LOCALAPPDATA%\AIUpdater\Logs`. Кнопки **«Папка журналов»** и **«Открыть лог»** открывают каталог или текущий файл в один клик.
 - **Масштабирование шрифта**: кнопки `A-` и `A+`, а также `Ctrl + колесо мыши` меняют размер текста в журнале (`10–20 pt`) и в карточках выпусков (`11–22 pt`). Эти размеры сохраняются при переходах между разделами. Общий масштаб приложения (`80–160%`) задаётся в **«Настройки → Внешний вид»** и сохраняется между запусками в `settings.toml`.
 
+## Внешний вид и уведомления
+
+Откройте **«Настройки»**, затем **«Внешний вид»**. Первая карточка возвращает фирменную
+тёмно-зелёную тему AI Updater. Две соседние включают светлую и тёмную темы KeepShell.
+Оформление меняется сразу и сохраняется для следующего запуска.
+
+Флажок **«Показывать уведомления о результатах операций»** управляет сообщениями после
+проверки и обновления компонентов. Если операция завершилась с ошибками, нажмите
+**«Открыть журнал»** прямо в уведомлении. При следующем запуске операции прежнее сообщение
+исчезнет. Уведомления о проблемах с сохранением настроек работают независимо.
+
+**«Сбросить внешний вид»** возвращает зелёную тему, масштаб 100 %, заголовки страниц,
+развёрнутую панель навигации, список компонентов и уведомления о результатах.
+Настройки агента перевода сохраняются.
+
+## Как проверить версию AIUpdater
+
+1. Откройте **«Настройки»**, затем **«О программе»**. Вверху указана установленная версия.
+2. Нажмите **«Проверить обновления»**. Приложение запросит последний стабильный выпуск на GitHub.
+   Чтобы прервать запрос, нажмите **«Отменить»**.
+3. Если версия новее и оба архива с контрольными суммами уже опубликованы, появится кнопка
+   **«Открыть выпуск на GitHub»**. Выберите [архив для своего компьютера](README.md#скачать-и-запустить).
+
+Открытие страницы настроек не вызывает сетевых запросов. Загрузить архив и заменить файлы
+программы нужно вручную. Кнопка «Проверить всё» в разделе «Обновления» проверяет компоненты.
+
 ## Структура проекта и проверки
 
-Приложение использует оболочку `KeepShell`: одно окно `ShellLayout`, боковую панель навигации, общую строку состояния и встроенные диалоги. Тёмно-зелёная палитра находится в `src/AIUpdater/Resources/Themes/DarkGreen.xaml`, регистрация темы – в `src/AIUpdater/Bootstrap/AppThemes.cs`. Компоновка карточек и логика обновления принадлежат AIUpdater. Локальный источник `packages/` содержит пакеты каркаса `KeepShell` (подключены `KeepShell`, `KeepShell.Agents`, `KeepShell.Automation` и тестовый `KeepShell.Testing`).
+Оболочка KeepShell объединяет `ShellLayout`, навигацию, общую строку состояния и встроенные диалоги.
+Фирменная палитра находится в [DarkGreen.xaml](src/AIUpdater/Resources/Themes/DarkGreen.xaml),
+регистрация всех трёх тем в [AppThemes.cs](src/AIUpdater/Bootstrap/AppThemes.cs).
+Компоновка карточек и логика обновления компонентов принадлежат AIUpdater.
+
+Локальный источник `packages/` содержит `KeepShell` и `KeepShell.Localization`, а также
+`KeepShell.Agents` для запуска агентов, `KeepShell.Automation` для съёмки интерфейса
+и `KeepShell.Updates` для чтения выпусков GitHub. Проекты разработчика используют
+`KeepShell.Testing` и `KeepShell.Mcp`. В ZIP приложения инспектор не входит.
 
 ```text
 src/AIUpdater/                   приложение WPF (.NET 10)
@@ -143,6 +177,7 @@ src/AIUpdater/                   приложение WPF (.NET 10)
     Scripts/                     PowerShell-скрипты проверки, обновления, установки и удаления
 tests/AIUpdater.InterfaceChecks/ автоматические проверки WPF-интерфейса на изолированных данных
 tests/Scripts/                   модульные проверки PowerShell-логики на подставных ответах
+tools/AIUpdater.Inspector/        съёмка галереи и отдельное окно локальной отладки MCP
 build/                           скрипты сборки, проверок, упаковки релизов и миграции
 assets/screenshots/              галерея реальных экранов приложения
 assets/readme/                   иллюстрации и композиции для README
@@ -152,14 +187,24 @@ assets/readme/                   иллюстрации и композиции 
 
 Параметры оболочки и агента хранятся в `%LOCALAPPDATA%\AIUpdater\settings.toml`. Прежний `translation-agent.json` импортируется при отсутствии сохранённого выбора и остаётся на диске. Пути к результатам, журналам и кэшу выпусков сохранены. При завершении приложение закрывает настройки, контейнер сервисов и журналирование в этом порядке; диагностический журнал находится в `Logs/Diagnostics` внутри каталога данных.
 
-Галерея создаёт окно вне экрана на том же DI-графе, использует автономные данные и отключает запуск обновлений и внешних CLI. Данные прогона находятся в `.state` внутри указанного каталога; пользовательский профиль не меняется. Снимки, `index.json` и `binding-errors.json` создаёт `KeepShell.Automation`:
+### Съёмка интерфейса
+
+Галерея создаёт окно вне экрана на тестовых данных. Профиль пользователя остаётся без изменений.
+В каталоге результата будут снимки, `index.json` и `binding-errors.json`. Данные прогона хранятся
+в подкаталоге `.state`. Если [подключён ks](CONTRIBUTING.md#работа-через-ks), можно снять три темы
+или отдельный элемент страницы.
 
 ```powershell
-dotnet run --project src/AIUpdater -c Release -- --gallery artifacts/gallery --size 1200x800
-dotnet run --project src/AIUpdater -c Release -- --gallery artifacts/gallery-large --size 1000x700 --font-scale 1.6
+ks gallery --themes aiupdater-dark,light,dark --size 1200x800
+ks gallery --pages appearance --element ThemePicker --themes dark --output artifacts/theme-picker
+ks gallery --pages updates,appearance,about --size 1000x700 --font-scale 1.6 --output artifacts/gallery-large
 ```
 
-Доступные кейсы `--pages`: `updates`, `dotnet`, `changelog`, `logs`, `app-logs`, `diagnostics`, `settings`, `appearance`, `confirmation`. Код возврата 0 означает, что запрошенные кадры сняты без ошибок привязок.
+Без `--pages` галерея снимает все десять экранов. Для отдельных страниц укажите через запятую
+`updates`, `dotnet`, `changelog`, `logs`, `app-logs`, `diagnostics`, `settings`, `appearance`, `about`
+или `confirmation`. По умолчанию используется `aiupdater-dark`. Код возврата 0 означает,
+что запрошенные кадры сняты без ошибок привязок. [Запуск галереи без ks](assets/screenshots/README.md#как-обновить-кадры)
+также доступен в отдельной копии.
 
 ### Запуск и локальная публикация
 
@@ -175,7 +220,8 @@ dotnet run --project src/AIUpdater/AIUpdater.csproj
 dotnet publish src/AIUpdater/AIUpdater.csproj -c Release --self-contained false -o publish/local
 ```
 
-Рабочие скрипты в подпапке `Scripts` рядом с `AIUpdater.exe` обязательны для работы приложения – не переносите `AIUpdater.exe` отдельно от папки публикации.
+Оставьте `Update-Codex.ps1`, `Check-Updates.ps1` и `Manage-Components.ps1` рядом с `AIUpdater.exe`.
+При переносе скопируйте всю папку публикации.
 
 Для сборки с созданием ярлыка `AIUpdater.lnk` и команды **«Обновить AIUpdater.cmd»** на рабочем столе используйте:
 
@@ -187,7 +233,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File build/publish-local.ps1
 
 ### Автоматические проверки
 
-Полный прогон всех проверок одной командой из PowerShell 7:
+Полная проверка в PowerShell 7 запускается командой `ks verify` или напрямую через сценарий.
 
 ```powershell
 pwsh -NoProfile -ExecutionPolicy Bypass -File build/verify.ps1
@@ -200,15 +246,22 @@ dotnet build AIUpdater.slnx
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/Scripts/Verify-Updater.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/Scripts/Verify-PackageChecks.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/Scripts/Verify-DevelopmentTools.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/Scripts/Verify-DevelopmentMigration.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/Scripts/Verify-DotNetSdk.ps1
 pwsh -NoProfile -ExecutionPolicy Bypass -File tests/Scripts/Verify-Release.ps1
 dotnet run --project tests/AIUpdater.InterfaceChecks -- artifacts/interface-check
 ```
 
-Все тесты работают на подставных ответах команд и изолированных данных: установленные в системе программы не затрагиваются, а контрольные снимки интерфейса сохраняются в `artifacts/interface-check`.
+Проверки используют подставные ответы команд и изолированные данные. Снимки интерфейса
+сохраняются в `artifacts/interface-check`. Для проверки одного интерфейса выполните `ks test`.
+Локальный сервер запускается отдельно по команде [`ks mcp test` или `ks mcp run`](CONTRIBUTING.md#локальный-инспектор).
 
 ## Релизы
 
-Номер версии хранится в `Directory.Build.props` в формате целого числа (`1`, `2`, `3`) или патча (`1.1`, `1.2`). В заголовке окна и Git-тегах к нему добавляется префикс `v` (`v2`, `v2.1`). Обе части номера положительные, без ведущих нулей, до `65534`.
+Номер версии хранится в `Directory.Build.props` в формате целого числа (`1`, `2`, `3`) или патча (`1.1`, `1.2`).
+В тегах и именах архивов к нему добавляется префикс `v` (`v2`, `v2.1`).
+Обе части номера положительные, без ведущих нулей, до `65534`.
+Команда `ks release check` сверяет номер с журналом изменений, а `ks release pack` собирает файлы локально.
 
 Перед выпуском новой версии добавьте описание изменений в [CHANGELOG.md](CHANGELOG.md) под заголовком будущего номера (например, `## 3` или `## 2.1`), затем обновите версию скриптом:
 
