@@ -195,7 +195,8 @@ internal static partial class Program
         var runner = new FakeUpdaterProcessRunner();
         var parser = new UpdaterOutputParser();
         var resultStore = new FileStageResultStore(resultsPath);
-        var execution = new UpdaterExecutionService(resultStore, runner, parser);
+        var testPaths = new AIUpdater.Bootstrap.AppPaths(workDir, workDir);
+        var execution = new UpdaterExecutionService(resultStore, runner, parser, testPaths);
         var scriptFile = Path.Combine(workDir, "Update-Codex.ps1");
         File.WriteAllText(scriptFile, "exit 0");
         execution.ConfigurePaths(scriptPath: scriptFile, logPath: Path.Combine(workDir, "main.log"), resultsPath: resultsPath);
@@ -247,6 +248,8 @@ internal static partial class Program
         {
             Check(new ShellPreferences(store2).UseUpdateTiles, "The tile layout did not survive reopening settings.toml");
             using var vm = new MainViewModel(execution, dialogs, store2, changelogService);
+            Check(vm.Vendors.All(vendor => Path.GetDirectoryName(vendor.LogPath) == testPaths.LogsDirectory),
+                "The prefetch fixture must isolate every vendor log before running a simulated update");
             using var changelogVm = new ChangelogViewModel(vm, changelogService, dialogs);
             Check(vm.GroupMode == UpdateGroupMode.ByState
                   && vm.SortMode == UpdateSortMode.UpdatesFirst
