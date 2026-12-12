@@ -841,6 +841,7 @@ Write-Output 'PASS: dispatcher publishes a structured version result after updat
 $script:guardCalls = [Collections.Generic.List[string]]::new()
 $script:events = [Collections.Generic.List[string]]::new()
 $script:guardFile = (Resolve-Path -LiteralPath (Join-Path $scriptsDirectory 'Update-Codex.ps1')).ProviderPath
+$script:guardHost = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName
 $script:guardHash = (Get-FileHash -LiteralPath $script:guardFile -Algorithm SHA256).Hash
 $script:guardEnabled = $true
 $script:failGuard = $false
@@ -849,13 +850,13 @@ function Get-CodexFirewallGuard
 {
     if ($script:guardEnabled)
     {
-        return [pscustomobject]@{ Script = $script:guardFile; HostPath = "$PSHOME\powershell.exe"; Hash = $script:guardHash }
+        return [pscustomobject]@{ Script = $script:guardFile; HostPath = $script:guardHost; Hash = $script:guardHash }
     }
 }
 function Invoke-LoggedCommand
 {
     param($FilePath, $Arguments)
-    if ($FilePath -ne "$PSHOME\powershell.exe" -or $Arguments.Count -ne 8 -or
+    if ($FilePath -ne $script:guardHost -or $Arguments.Count -ne 8 -or
         $Arguments[3] -ne $script:guardFile -or ($Arguments[4..6] -join ' ') -ne '-Action Apply -Scope')
     {
         throw 'Unexpected firewall command'
