@@ -1475,6 +1475,113 @@ function Invoke-StageUpdate
     }
 }
 
+function Get-CodexFirewallGuard
+{
+    # Only an administrator can opt in. Never take a command or a path from the update payload.
+    $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+    try
+    {
+        $settings = $key.OpenSubKey('SOFTWARE\TheVSAKeeper\AIUpdater')
+        if ($null -eq $settings) { return }
+        try
+        {
+            $pin = $settings.GetValue('CodexFirewallGuardSha256', $null, 'DoNotExpandEnvironmentNames')
+        }
+        finally
+        {
+            $settings.Dispose()
+        }
+    }
+    finally
+    {
+        $key.Dispose()
+    }
+    if ($null -eq $pin) { return }
+    $root = [Environment]::GetFolderPath('ProgramFiles')
+    return [pscustomobject]@{
+        Hash = $pin
+        Script = [IO.Path]::Combine($root, 'AIUpdater\Guards\sync-codex-firewall.ps1')
+        HostPath = [IO.Path]::Combine($root, 'PowerShell\7\pwsh.exe')
+    }
+}
+
+function Invoke-CodexFirewallGuard
+{
+    param([ValidateSet('Standalone', 'Desktop')][string]$Scope)
+
+    $guard = Get-CodexFirewallGuard
+    if ($null -eq $guard) { return }
+    if ($guard.Hash -isnot [string] -or $guard.Hash -notmatch '\A[0-9a-f]{64}\z')
+    {
+        throw 'Invalid Codex firewall guard SHA-256 configuration'
+    }
+    foreach ($path in @($guard.HostPath, $guard.Script))
+    {
+        for ($cursor = $path; $cursor; $cursor = [IO.Path]::GetDirectoryName($cursor))
+        {
+            if ([IO.File]::GetAttributes($cursor) -band [IO.FileAttributes]::ReparsePoint)
+            {
+                throw 'The Codex firewall guard path contains a link'
+            }
+        }
+    }
+
+    # Keep the verified file open without delete/write sharing until PowerShell finishes.
+    $stream = [IO.File]::Open($guard.Script, 'Open', 'Read', 'Read')
+    try
+    {
+        $algorithm = [Security.Cryptography.SHA256]::Create()
+        try
+        {
+            $hash = [BitConverter]::ToString($algorithm.ComputeHash($stream)).Replace('-', '')
+        }
+        finally
+        {
+            $algorithm.Dispose()
+        }
+        if ($hash -ne $guard.Hash) { throw 'Codex firewall guard SHA-256 mismatch' }
+        Invoke-LoggedCommand -FilePath $guard.HostPath -Arguments @(
+            '-NoProfile', '-NonInteractive', '-File', $guard.Script, '-Action', 'Apply', '-Scope', $Scope
+        )
+        Write-Log "Codex firewall rules verified ($Scope)"
+    }
+    finally
+    {
+        $stream.Dispose()
+    }
+}
+
+function Invoke-StageAction
+{
+    param([string]$Stage, [string]$Action)
+    $failure = $null
+    try
+    {
+        if ($Action -eq 'Update') { Invoke-StageUpdate $Stage }
+        else { Invoke-ComponentAction -Stage $Stage -Action $Action }
+    }
+    catch
+    {
+        $failure = $_
+    }
+
+    # The installer can switch versions before it reports a failure. Also cover a no-op update.
+    if ($Action -ne 'Uninstall' -and $Stage -in @('Active Codex CLI', 'Codex desktop'))
+    {
+        $scope = if ($Stage -eq 'Active Codex CLI') { 'Standalone' } else { 'Desktop' }
+        try
+        {
+            Invoke-CodexFirewallGuard -Scope $scope
+        }
+        catch
+        {
+            if ($failure) { Write-Log "$Stage installation failed: $( $failure.Exception.Message )" }
+            throw "Codex firewall protection could not be verified. Retry the update. $( $_.Exception.Message )"
+        }
+    }
+    if ($failure) { throw $failure }
+}
+
 function Invoke-UpdateStep
 {
     param(
@@ -1572,13 +1679,9 @@ function Invoke-UpdaterMain
                 {
                     Invoke-UpdateStep -Name $stageName -ScriptBlock { Invoke-CheckStage $stageName }
                 }
-                elseif ($Action -ne 'Update')
-                {
-                    Invoke-UpdateStep -Name $stageName -ScriptBlock { Invoke-ComponentAction -Stage $stageName -Action $Action }
-                }
                 else
                 {
-                    Invoke-UpdateStep -Name $stageName -ScriptBlock { Invoke-StageUpdate $stageName }
+                    Invoke-UpdateStep -Name $stageName -ScriptBlock { Invoke-StageAction -Stage $stageName -Action $Action }
                 }
                 if (-not $CheckOnly)
                 {

@@ -836,3 +836,81 @@ if ($script:startedInteractiveApp)
     throw 'Stop-CodexProcess opened a visible application window'
 }
 Write-Output 'PASS: dispatcher publishes a structured version result after updating the selected component, stderr warnings do not fail exit 0, headless Store helpers'
+
+# The deployment policy and external command are both isolated from the host.
+$script:guardCalls = [Collections.Generic.List[string]]::new()
+$script:events = [Collections.Generic.List[string]]::new()
+$script:guardFile = (Resolve-Path -LiteralPath (Join-Path $scriptsDirectory 'Update-Codex.ps1')).ProviderPath
+$script:guardHash = (Get-FileHash -LiteralPath $script:guardFile -Algorithm SHA256).Hash
+$script:guardEnabled = $true
+$script:failGuard = $false
+$script:failStage = $false
+function Get-CodexFirewallGuard
+{
+    if ($script:guardEnabled)
+    {
+        return [pscustomobject]@{ Script = $script:guardFile; HostPath = "$PSHOME\powershell.exe"; Hash = $script:guardHash }
+    }
+}
+function Invoke-LoggedCommand
+{
+    param($FilePath, $Arguments)
+    if ($FilePath -ne "$PSHOME\powershell.exe" -or $Arguments.Count -ne 8 -or
+        $Arguments[3] -ne $script:guardFile -or ($Arguments[4..6] -join ' ') -ne '-Action Apply -Scope')
+    {
+        throw 'Unexpected firewall command'
+    }
+    $script:guardCalls.Add($Arguments[7])
+    $script:events.Add('guard')
+    if ($script:failGuard) { throw 'guard failure' }
+}
+function Invoke-CheckStage { param($Stage) $script:events.Add('check') }
+function Invoke-StageUpdate
+{
+    param($Stage)
+    $script:events.Add('update')
+    if ($script:failStage) { throw 'partly updated' }
+}
+function Invoke-ComponentAction { param($Stage, $Action) $script:events.Add($Action) }
+function Start-CodexProcess { $script:events.Add('restart') }
+function Start-ClaudeDesktopProcess { }
+function Write-AppxEvents { }
+function Assert-CodexDispatch
+{
+    param($Stage, $Action, $Expected, [switch]$ReadOnly, [switch]$Failure)
+    $script:events.Clear()
+    $script:guardCalls.Clear()
+    $failed = $false
+    try { Invoke-UpdaterMain -OnlyStage $Stage -Action $Action -CheckOnly:$ReadOnly -NoExit }
+    catch
+    {
+        if ($_.Exception.Message -ne 'Updater run completed with errors') { throw }
+        $failed = $true
+    }
+    if ($failed -ne [bool]$Failure -or ($script:events -join ',') -ne $Expected)
+    {
+        throw "Unexpected Codex dispatch for $Stage $Action. Failed=$failed, events=$($script:events -join ',')"
+    }
+}
+Assert-CodexDispatch 'Active Codex CLI' 'Update' 'check' -ReadOnly
+Assert-CodexDispatch 'Active Codex CLI' 'Update' 'update,guard,check,restart'
+if ($script:guardCalls[0] -ne 'Standalone') { throw 'Wrong CLI scope' }
+Assert-CodexDispatch 'Codex desktop' 'Install' 'Install,guard,check,restart'
+if ($script:guardCalls[0] -ne 'Desktop') { throw 'Wrong desktop scope' }
+Assert-CodexDispatch 'Active Codex CLI' 'Uninstall' 'Uninstall'
+Assert-CodexDispatch 'Claude Code' 'Update' 'update,check,restart'
+$script:guardEnabled = $false
+Assert-CodexDispatch 'Active Codex CLI' 'Update' 'update,check,restart'
+$script:guardEnabled = $true
+$script:failStage = $true
+Assert-CodexDispatch 'Active Codex CLI' 'Update' 'update,guard,check' -Failure
+$script:failStage = $false
+$script:failGuard = $true
+Assert-CodexDispatch 'Active Codex CLI' 'Update' 'update,guard,check' -Failure
+$script:failGuard = $false
+foreach ($invalidHash in @('wrong', ('0' * 64)))
+{
+    $script:guardHash = $invalidHash
+    Assert-CodexDispatch 'Active Codex CLI' 'Update' 'update,check' -Failure
+}
+Write-Output 'PASS: optional Codex firewall guard, scope, hash, failures, retries and read-only checks'
