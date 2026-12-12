@@ -34,7 +34,7 @@ internal sealed class DiscoveryScanner(WinGetClient winget, DiscoveryMetadata me
             }
             data.TryRead("Приложения Windows", () => data.Items.AddRange(DesktopSource.Read(machine, catalog, token)));
         }
-        if (projectChecks || request.IncludesPrefix("node:") || request.Includes("cli:jules") || request.IncludesPrefix("npm-link:"))
+        if (projectChecks || request.IncludesPrefix("node:") || request.IncludesPrefix("npm-link:"))
             data.TryRead("NVM и npm", () => NodeSource.Collect(data));
         if (projectChecks || request.IncludesPrefix("python:") || request.Includes("cli:huggingface") || request.IncludesPrefix("environment:"))
             data.TryRead("Python и uv", () => PythonSource.Collect(data));

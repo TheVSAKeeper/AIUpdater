@@ -9,7 +9,6 @@ namespace AIUpdater.Services.Discovery;
 
 internal sealed class DiscoveryMetadata(IChangelogContentFetcher fetcher)
 {
-    internal const string Jules = "https://registry.npmjs.org/@google%2Fjules/latest";
     internal const string Hub = "https://pypi.org/pypi/huggingface-hub/json";
     internal const string Node = "https://nodejs.org/dist/index.json";
     internal const string Schedule = "https://raw.githubusercontent.com/nodejs/Release/main/schedule.json";
@@ -23,8 +22,6 @@ internal sealed class DiscoveryMetadata(IChangelogContentFetcher fetcher)
 
     private static readonly Source[] Sources =
     [
-        new("npm", Jules, x => x.Id == "cli:jules", (_, j) =>
-            DiscoveryCollector.Text(j, "name") == "@google/jules" ? DiscoveryCollector.Text(j, "version") : ""),
         new("PyPI", Hub, x => x.Id == "cli:huggingface", (_, j) =>
             j.TryGetProperty("info", out var info) && DiscoveryCollector.Text(info, "name").Replace('_', '-') == "huggingface-hub"
                 ? DiscoveryCollector.Text(info, "version") : ""),

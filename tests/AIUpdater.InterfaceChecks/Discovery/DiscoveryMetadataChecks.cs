@@ -11,7 +11,6 @@ internal static partial class Program
         var today = new DateOnly(2026, 12, 12);
         var responses = new Dictionary<string, string>
         {
-            [DiscoveryMetadata.Jules] = """{"name":"@google/jules","version":"0.1.42"}""",
             [DiscoveryMetadata.Hub] = """{"info":{"name":"huggingface_hub","version":"2.7.0"}}""",
             [DiscoveryMetadata.Nvm] = """{"draft":false,"prerelease":false,"tag_name":"v2.0.1"}""",
             [DiscoveryMetadata.Node] = """
@@ -34,7 +33,7 @@ internal static partial class Program
         DiscoveryCollector Fixture(string[]? watched = null)
         {
             var data = new DiscoveryCollector(machine, new(watched, []), default);
-            foreach (var (id, version) in new[] { ("node:20.19.4", "20.19.4"), ("python:3.12", "3.12.14"), ("cli:jules", "0.1.42"),
+            foreach (var (id, version) in new[] { ("node:20.19.4", "20.19.4"), ("python:3.12", "3.12.14"), ("retired:google-jules", "0.1.42"),
                          ("cli:huggingface", "1.22.0"), ("app:nvm", "2.0.1"), ("rust:stable-msvc", "1.99.1"), ("rust:nightly-2025", "1.86.0-nightly"),
                          ("ide:PY", "2026.3.1") })
                 data.Items.Add(new(id, id, id.StartsWith("ide:") ? ComponentGroup.Ide : ComponentGroup.Environment, version, machine.Profile, "owner"));
@@ -49,11 +48,12 @@ internal static partial class Program
             scan.Items.Single(x => x.Id == "rust:stable-msvc").Available == "1.100.1" &&
             scan.Items.Single(x => x.Id == "rust:nightly-2025").Comparison == VersionComparison.None &&
             scan.Items.Count(x => x.Comparison == VersionComparison.Update) == 3 &&
-            scan.Items.Count(x => x.Comparison == VersionComparison.Current) == 4,
+            scan.Items.Count(x => x.Comparison == VersionComparison.Current) == 3 &&
+            scan.Items.Single(x => x.Id == "retired:google-jules").Comparison == VersionComparison.None,
             "An unpublished, unsupported, stale, cross-branch or incompatible release escaped the metadata filters");
         responses.Clear();
-        responses.Add(DiscoveryMetadata.Jules, """{"name":"another","version":"99.0.0"}""");
-        var partial = Fixture(["cli:jules", "cli:huggingface"]);
+        responses.Add(DiscoveryMetadata.Hub, """{"info":{"name":"another","version":"99.0.0"}}""");
+        var partial = Fixture(["app:nvm", "cli:huggingface", "retired:google-jules"]);
         await metadata.EnrichAsync(partial, today);
         Check(partial.Issues.Count == 2 && partial.Items.All(x => x.Comparison == VersionComparison.None) &&
             partial.Items.Single(x => x.Id == "cli:huggingface").Version == "1.22.0",

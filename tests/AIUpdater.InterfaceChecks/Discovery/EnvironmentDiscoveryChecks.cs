@@ -59,8 +59,8 @@ internal static partial class Program
         Check(scan.Issues.Count == 0 && items.Count == 7, "Unexpected environment inventory");
         Check(items.Single(x => x.Id == "node:22.1.1") is { IsActive: true, Dependencies: ["@opencode/cli 2.4.1"] } &&
             !items.Single(x => x.Id == "node:24.0.0").IsActive, "NVM proxy selected the newest version or lost package ownership");
-        Check(items.Single(x => x.Id == "cli:jules") is { IsActive: true, Version: "0.1.42", Problems.Length: 0 },
-            "Roaming npm installation was lost");
+        Check(items.Single(x => x.Id == "retired:google-jules") is { IsActive: false, Version: "0.1.42", Group: ComponentGroup.Diagnostics, Target: null, Problems.Length: 1 },
+            "Retired Jules was not limited to local diagnostics");
         Check(items.Single(x => x.Id == "cli:huggingface") is { IsActive: true, Version: "1.22.0", Problems.Length: 0 } &&
             items.Count(x => x.Location == hub) == 1, "Commands of a uv tool became separate installations");
         Check(items.Single(x => x.Version == "3.12.14") is { IsActive: true, Dependencies: ["uv tool · huggingface-hub"] } &&
@@ -71,10 +71,10 @@ internal static partial class Program
         WriteFixture(Path.Combine(npm, @"node_modules\corrupt\package.json"), "{");
         WriteFixture(Path.Combine(jules, "package.json"), """{"name":"@google/jules","version":"1.0.0","bin":{"jules":"../../../jules.cmd"}}""");
         scan = Collect(machine with { NvmDefaultVersion = "" });
-        Check(scan.Issues.Count == 1 && scan.Items.Single(x => x.Id == "cli:jules") is { IsActive: false, Problems.Length: > 0 } &&
+        Check(scan.Issues.Count == 1 && scan.Items.Single(x => x.Id == "retired:google-jules") is { IsActive: false, Problems.Length: > 0 } &&
             scan.Items.Any(x => x.Group == ComponentGroup.Diagnostics && x.Location == hub) &&
             !scan.Items.Any(x => x.Id.StartsWith("node:") && x.IsActive),
             "Partial discovery masked a broken environment, escaped the package directory or inferred an active version");
-        Console.WriteLine("PASS: NVM packages, npm entry points, uv aliases and Python dependencies, Rust default, partial discovery");
+        Console.WriteLine("PASS: NVM packages, retired CLI isolation, uv aliases and Python dependencies, Rust default, partial discovery");
     }
 }
