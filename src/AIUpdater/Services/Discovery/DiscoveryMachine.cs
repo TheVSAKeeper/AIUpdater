@@ -20,6 +20,9 @@ internal sealed record DiscoveryMachine(
     ProgramRegistration[] Registrations,
     bool RegistryIncomplete = false)
 {
+    internal string NvmInstallRoot { get; init; } = "";
+    internal string NvmDefaultVersion { get; init; } = "";
+
     internal string Variable(string name, string fallback) =>
         Variables.TryGetValue(name, out var value) && LocalPath(value) ? value : fallback;
 
@@ -96,10 +99,23 @@ internal sealed record DiscoveryMachine(
         string PathValue(EnvironmentVariableTarget target) => Environment.GetEnvironmentVariable("PATH", target) ?? "";
         string[] names = ["NVM_HOME", "NVM_SYMLINK", "UV_PYTHON_INSTALL_DIR", "UV_TOOL_DIR", "UV_TOOL_BIN_DIR",
             "CARGO_HOME", "RUSTUP_HOME", "JAVA_HOME", "DOTNET_ROOT", "GOROOT", "APPDATA", "npm_config_prefix"];
-        return new(Folder(Environment.SpecialFolder.UserProfile), Folder(Environment.SpecialFolder.LocalApplicationData),
+        var machine = new DiscoveryMachine(Folder(Environment.SpecialFolder.UserProfile), Folder(Environment.SpecialFolder.LocalApplicationData),
             Folder(Environment.SpecialFolder.ApplicationData), Folder(Environment.SpecialFolder.ProgramFiles),
             Folder(Environment.SpecialFolder.ProgramFilesX86), PathValue(EnvironmentVariableTarget.Process),
             PathValue(EnvironmentVariableTarget.User), PathValue(EnvironmentVariableTarget.Machine),
             names.ToDictionary(x => x, VariableValue, StringComparer.OrdinalIgnoreCase), entries.Distinct().ToArray(), incomplete);
+        try
+        {
+            using var nvm = Registry.CurrentUser.OpenSubKey(@"Software\Author Software\Preferences\nvm");
+            if (nvm?.GetValue("InstallRoot") is string installs && LocalPath(installs))
+                return machine with
+                {
+                    NvmInstallRoot = installs,
+                    NvmDefaultVersion = nvm.GetValue("Enabled") is 1 && nvm.GetValue("OperatingMode") is "shim"
+                        ? nvm.GetValue("ActiveVersion") as string ?? "" : "",
+                };
+        }
+        catch (Exception ex) when (ReadError(ex)) { return machine with { RegistryIncomplete = true }; }
+        return machine;
     }
 }
