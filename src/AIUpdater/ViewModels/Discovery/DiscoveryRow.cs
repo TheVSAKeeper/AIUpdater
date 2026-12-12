@@ -7,7 +7,7 @@ public sealed class DiscoveryRow(DiscoveredComponent item, bool watched)
 {
     public DiscoveredComponent Item => item;
     public bool IsWatched => watched;
-    public bool CanMonitor => !item.Id.StartsWith("retired:", StringComparison.Ordinal);
+    public bool CanMonitor => DiscoveredComponent.SupportsWatch(item.Id);
     public bool HasUpdate => !item.IsStale && !item.IsMissing && item.Comparison == VersionComparison.Update;
     public bool HasProblems => item.IsStale || item.IsMissing || item.Problems.Length > 0;
     public bool HasLocation => item.Location.Length > 0;
@@ -17,6 +17,7 @@ public sealed class DiscoveryRow(DiscoveredComponent item, bool watched)
     public bool CanRemove => item.Target != null && !item.IsStale && !item.IsMissing;
     public bool CanUpdate => CanRemove && HasUpdate;
     public string Name => item.Name;
+    public string InstalledLabel => item.IsMissing || item.IsStale ? "Последняя версия на ПК" : "Установлено";
     public string Installed => item.Version == "" ? "Не определена" : item.Version;
     public string Available => item.Available.Length > 0 ? item.Available :
         item.Comparison == VersionComparison.Current ? "Нет более новой" : "Нет данных";
@@ -36,7 +37,7 @@ public sealed class DiscoveryRow(DiscoveredComponent item, bool watched)
     };
     public string ListDetail => string.Join(" · ", new[] { item.Version, HasUpdate && HasProblems ? "Нужна проверка" : Status }.Where(v => v.Length > 0));
     public string Summary => string.Join(" · ", new[] { Name, ListDetail, watched ? "Под контролем" : "" }.Where(s => s != ""));
-    public string Checked => "Проверено " + item.CheckedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+    public string Checked => item.CheckedAt == default ? "" : "Проверено " + item.CheckedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
     public string DependenciesTitle => $"Связи и требования · {item.Dependencies.Length}";
     public string ProblemText => string.Join(Environment.NewLine, item.Problems);
     public string NotesText => string.Join(Environment.NewLine, item.Notes);

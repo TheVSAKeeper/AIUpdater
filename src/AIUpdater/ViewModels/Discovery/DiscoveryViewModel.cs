@@ -135,13 +135,17 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IPageHeader, 
         {
             _logger.LogWarning("Discovery history could not be opened ({ErrorType})", ex.GetType().Name);
             Notice = "Не удалось открыть историю. Повторите поиск.";
+            Rebuild();
         }
     }
 
     private void Rebuild()
     {
-        var selection = _preferences.Current.Watched.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        _all = _history.Snapshot.Items.Select(item => new DiscoveryRow(item, selection.Contains(item.Id)))
+        var selection = _preferences.Current.Names;
+        var known = _history.Snapshot.Items.Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var unseen = selection.Where(x => !known.Contains(x.Key)).Select(x => DiscoveredComponent.Unseen(x.Key, x.Value));
+        _all = _history.Snapshot.Items.Where(item => !item.IsMissing || selection.ContainsKey(item.Id)).Concat(unseen)
+            .Select(item => new DiscoveryRow(item, selection.ContainsKey(item.Id)))
             .OrderBy(x => x.Item.Group).ThenByDescending(x => x.HasUpdate).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
             .ThenByDescending(x => x.Item.IsActive).ThenBy(x => x.Item.Location, StringComparer.OrdinalIgnoreCase).ToArray();
         ApplyFilter();
@@ -177,9 +181,9 @@ public sealed partial class DiscoveryViewModel : ObservableObject, IPageHeader, 
     private void ToggleWatch()
     {
         if (!CanSelect() || Selected is not { } row) return;
-        var watched = _preferences.Current.Watched.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (!watched.Remove(row.Item.Id)) watched.Add(row.Item.Id);
-        Save(_preferences.Current with { Watched = watched.Order(StringComparer.OrdinalIgnoreCase).ToArray() });
+        var names = new Dictionary<string, string>(_preferences.Current.Names, StringComparer.OrdinalIgnoreCase);
+        if (!names.Remove(row.Item.Id)) names.Add(row.Item.Id, row.Name);
+        Save(_preferences.Current with { Watched = names.Keys.Order(StringComparer.OrdinalIgnoreCase).ToArray(), Names = names });
         Notice = row.IsWatched ? $"Из общей проверки исключено · {row.Name}."
             : $"В общую проверку добавлено · {row.Name}. Обновление вручную.";
     }

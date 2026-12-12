@@ -15,7 +15,7 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Margin="0,0,8,0">
-                <TextBlock Text="Установлено" Style="{StaticResource Discovery.Label}" />
+                <TextBlock Text="{Binding InstalledLabel}" Style="{StaticResource Discovery.Label}" />
                 <TextBlock Text="{Binding Installed}" Style="{StaticResource Discovery.Value}" FontWeight="SemiBold" />
             </StackPanel>
             <StackPanel Grid.Column="1">

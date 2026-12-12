@@ -47,13 +47,15 @@ public sealed class DiscoveryHistoryStore(AppPaths paths)
         static bool Valid(string[]? values) => values != null && values.All(x => x != null);
     }
 
-    internal DiscoveryHistory Save(DiscoverySnapshot result, DiscoveryRequest request, IReadOnlySet<string> watched, CancellationToken token)
+    internal DiscoveryHistory Save(DiscoverySnapshot result, DiscoveryRequest request, IReadOnlyDictionary<string, string> watched,
+        CancellationToken token, DiscoveryHistory? session = null)
     {
         token.ThrowIfCancellationRequested();
         Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
         using var guard = new FileStream(_file + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         var previous = Read(_file);
-        var history = (previous ?? Read(_backup) ?? DiscoveryHistory.Empty).Merge(result, request, watched);
+        var current = previous != null && previous.Revision == session?.Revision ? session : previous ?? Read(_backup);
+        var history = (current ?? DiscoveryHistory.Empty).Merge(result, request, watched);
         var temp = _file + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {

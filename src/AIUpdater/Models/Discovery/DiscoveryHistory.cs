@@ -6,7 +6,7 @@ public sealed record DiscoveryHistory(Guid Revision, DiscoverySnapshot Snapshot,
 {
     internal static readonly DiscoveryHistory Empty = new(Guid.Empty, new(default, [], []), []);
 
-    internal DiscoveryHistory Merge(DiscoverySnapshot next, DiscoveryRequest request, IReadOnlySet<string> watched)
+    internal DiscoveryHistory Merge(DiscoverySnapshot next, DiscoveryRequest request, IReadOnlyDictionary<string, string> watched)
     {
         static string Key(DiscoveredComponent item) => item.Id + "\0" + item.Location;
         var previous = Snapshot.Items.ToDictionary(Key, StringComparer.OrdinalIgnoreCase);
@@ -50,13 +50,16 @@ public sealed record DiscoveryHistory(Guid Revision, DiscoverySnapshot Snapshot,
                 continue;
             }
             if (!item.IsMissing) Record(item, item.Group == ComponentGroup.Diagnostics ? "Больше не обнаружено." : "Установка больше не найдена.");
-            if (watched.Contains(item.Id) && !next.Items.Any(x => x.Id.Equals(item.Id, StringComparison.OrdinalIgnoreCase)))
+            if (watched.ContainsKey(item.Id) && !next.Items.Any(x => x.Id.Equals(item.Id, StringComparison.OrdinalIgnoreCase)))
                 items.Add(item with
                 {
+                    CheckedAt = next.CheckedAt,
                     IsMissing = true,
                     IsStale = false,
                     Target = null,
                     IsActive = false,
+                    Command = "",
+                    Guidance = "",
                     Available = "",
                     Comparison = VersionComparison.None,
                     Problems = [],
@@ -64,6 +67,12 @@ public sealed record DiscoveryHistory(Guid Revision, DiscoverySnapshot Snapshot,
                 });
         }
 
+        if (complete)
+        {
+            var known = items.Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var (id, name) in watched)
+                if (request.Includes(id) && !known.Contains(id)) items.Add(DiscoveredComponent.Unseen(id, name, next.CheckedAt));
+        }
         return new(Guid.NewGuid(), new(next.CheckedAt, items.ToArray(), next.Issues), [.. changes, .. Changes]);
     }
 }

@@ -147,9 +147,9 @@ public sealed partial class DiscoveryViewModel
 
             Notice = change == null ? "Идёт проверка. Установленные программы не изменяются." : "Сверяем результат с установленной версией.";
             var snapshot = await _scanner.ScanAsync(request, source.Token);
-            var watched = _preferences.Current.Watched.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var watched = _preferences.Current.Names;
             var saved = true;
-            try { _history = await Task.Run(() => _store.Save(snapshot, request, watched, source.Token), source.Token); }
+            try { _history = await Task.Run(() => _store.Save(snapshot, request, watched, source.Token, _history), source.Token); }
             catch (Exception ex) when (DiscoveryMachine.ReadError(ex))
             {
                 _logger.LogWarning("Discovery history not saved ({ErrorType})", ex.GetType().Name);
@@ -162,6 +162,14 @@ public sealed partial class DiscoveryViewModel
             var summary = ids is [_] && snapshot.Items is [var single]
                 ? $"{single.Name} · " + (matched == 1 ? $"доступна версия {single.Available}." : new DiscoveryRow(single, false).Status + ".")
                 : $"Обнаружено записей · {snapshot.Items.Length}. Обновлений · {matched}.";
+            if (change == null && snapshot.Issues.Length == 0)
+            {
+                var found = snapshot.Items.Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var missing = watched.Keys.Count(id => request.Includes(id) && !found.Contains(id));
+                if (missing > 0)
+                    summary = ids is [var only] ? $"Не найдено · {watched[only]}. Компонент остаётся под контролем."
+                        : summary + $" Не найдено выбранных компонентов · {missing}.";
+            }
             if (change != null)
             {
                 var current = snapshot.Items.FirstOrDefault(x => x.Id == change.Id &&

@@ -151,11 +151,30 @@ internal static partial class Program
         vm.AddProjectCommand.Execute(null);
         vm.AddProjectCommand.Execute(null);
         Check(vm is { WatchCount: 1, WatchUpdates: 1, ProjectRoots.Length: 1 }, "Watch or project selection was duplicated");
+        var missingRoot = Path.Combine(path, "no-history");
+        var isolated = new MemorySettings();
+        isolated.SetValue(SettingsKeys.DiscoverySelection, settings.GetStringValue(SettingsKeys.DiscoverySelection)!);
+        var missing = new DiscoveryViewModel(fixture, new(new AppPaths(missingRoot, missingRoot)), isolated,
+            fixture, fixture, fixture, NullLogger<DiscoveryViewModel>.Instance);
+        await missing.EnsureLoadedAsync();
+        Check(missing.Rows is [{ Name: "uv", IsWatched: true, CanRemove: false, Item.IsStale: true }] &&
+            missing.ToggleWatchCommand.CanExecute(null), "Lost history made an active watch impossible to remove");
+        fixture.IncludeUv = false;
+        var missingResult = await missing.CheckMonitoredAsync(default);
+        Check(missingResult.Summary.Contains("Не найдено") && missing.Rows is [{ Item.IsMissing: true, CanUpdate: false }],
+            "A missing monitored installation was silently counted as an empty result");
+        missing.ToggleWatchCommand.Execute(null);
+        Check(missing.WatchCount == 0 && !missing.HasRows, "A removed watch with no history remained in the results");
+        fixture.IncludeUv = true;
         var reloaded = Create();
         await reloaded.EnsureLoadedAsync();
         reloaded.Selected = reloaded.Rows.Single(x => x.Item.Id == "app:uv");
         Check(reloaded.Selected.IsWatched && reloaded.ProjectRoots.Length == 1 && !reloaded.UpdateCommand.CanExecute(null),
             "Restart lost selection or trusted a stored command");
+        vm.Selected = vm.Rows.Single(x => x.Item.Id == "app:lm-studio");
+        await vm.CheckItemCommand.ExecuteAsync(null);
+        Check(vm.Rows.Single(x => x.Item.Id == "app:uv").CanUpdate,
+            "Checking another component discarded a live verified WinGet target");
         await reloaded.CheckWatchedCommand.ExecuteAsync(null);
         Check(fixture.Requests.Last().Monitored is ["app:uv"] && reloaded.Rows.Length == 10 && reloaded.UpdateCommand.CanExecute(null),
             "A filtered refresh lost inventory or updated an unmonitored item");

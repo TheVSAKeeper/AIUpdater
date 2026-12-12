@@ -42,6 +42,20 @@ public sealed record DiscoveredComponent(
 
     internal WinGetTarget? Target { get; init; }
     internal string[] SdkVersions { get; init; } = [];
+
+    internal static bool SupportsWatch(string id) =>
+        !id.StartsWith("retired:", StringComparison.OrdinalIgnoreCase) && !id.Equals("cli:jules", StringComparison.OrdinalIgnoreCase);
+
+    internal static DiscoveredComponent Unseen(string id, string name, DateTimeOffset check = default) =>
+        new(id, name, ComponentGroup.Diagnostics, "", "", "Под контролем")
+        {
+            IsMissing = check != default,
+            IsStale = check == default,
+            CheckedAt = check,
+            Guidance = check == default
+                ? "Сведений об установке нет. Проверьте компонент или снимите его с контроля."
+                : "Проверка не нашла установку. Можно оставить её под контролем или исключить из проверки.",
+        };
 }
 
 internal sealed record WinGetTarget(string Id, string Scope, string Installed, string Available, string Location, string Registration);

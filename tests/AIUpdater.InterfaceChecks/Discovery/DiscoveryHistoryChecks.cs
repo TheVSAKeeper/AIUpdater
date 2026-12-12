@@ -2,7 +2,6 @@
 using AIUpdater.Models.Discovery;
 using AIUpdater.Services.Discovery;
 using KeepShell.Bootstrap;
-using KeepShell.Testing;
 using System.IO;
 
 namespace AIUpdater.InterfaceChecks;
@@ -21,7 +20,7 @@ internal static partial class Program
             Target = new("astral-sh.uv", "user", "0.13.6", "0.13.15", Path.Combine(path, "uv.exe"), "fixture"),
         };
         var other = first with { Id = "app:nvm", Name = "NVM", Version = "2.0.1", Target = null };
-        var watched = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { first.Id };
+        var watched = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [first.Id] = first.Name };
         var request = new DiscoveryRequest([first.Id], []);
         var all = new DiscoveryRequest(null, []);
         Check(store.Load().History == DiscoveryHistory.Empty && !File.Exists(paths.DiscoveryFile), "Loading an empty history wrote data");
@@ -59,16 +58,26 @@ internal static partial class Program
         }
         Check(store.Load().History.Revision == restored.Revision, "A competing writer destroyed history");
 
-        ISettingsStore settings = new MemorySettings();
+        ISettingsStore settings = new SettingsStore(paths.SettingsFile);
         var preferences = DiscoveryPreferences.Load(settings, out _);
-        preferences = preferences.Save(settings, new([first.Id], [path]));
+        var root = Path.Combine(path, "Тесты с пробелами", "O'Brien", "cases");
+        preferences = preferences.Save(settings, new([first.Id], [root]));
         preferences.Save(settings, new([first.Id, other.Id], []));
+        settings.Close();
+        settings = new SettingsStore(paths.SettingsFile);
         var reload = DiscoveryPreferences.Load(settings, out var notice);
-        Check(notice.Length == 0 && reload.Current.Watched.Length == 2 && reload.Previous is { Watched.Length: 1, ProjectRoots.Length: 1 },
+        Check(notice.Length == 0 && reload.Current.Watched.SequenceEqual([first.Id, other.Id]) &&
+            reload.Previous is { Watched.Length: 1, ProjectRoots: [var folder] } && folder == root,
             "Watch state or undo selection was lost");
+        settings.SetValue(SettingsKeys.DiscoverySelection,
+            """{"Current":{"Watched":["cli:jules","app:uv","APP:UV","retired:google-jules"],"ProjectRoots":[]},"Previous":{"Watched":["cli:jules"],"ProjectRoots":[]}}""");
+        reload = DiscoveryPreferences.Load(settings, out _);
+        Check(reload.Current.Watched is ["app:uv"] && reload.Previous?.Watched.Length == 0,
+            "Retired or duplicate entries were still included in a monitored scan or undo");
         settings.SetValue(SettingsKeys.DiscoverySelection, """{"Current":{"Watched":["a"],"ProjectRoots":[".."]}}""");
         Check(DiscoveryPreferences.Load(settings, out notice).Current.Watched.Length == 0 && notice.Length > 0,
             "An invalid settings record enabled an unintended project scan");
+        settings.Close();
         Console.WriteLine("PASS: monitoring persistence, atomic discovery history, revisions, incomplete sources, cancellation, recovery and writer isolation");
     }
 }

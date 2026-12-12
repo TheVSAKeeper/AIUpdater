@@ -131,6 +131,15 @@ internal static partial class Program
         Check(!((Button)details.FindName("ToggleWatch")).IsVisible && !((Button)details.FindName("UpdateItem")).IsVisible,
             "Retired CLI displayed management controls");
         Frame("retired", 1000, 700);
+        page.Selected = page.Rows.Single(x => x.Item.Id == "app:uv");
+        page.ToggleWatchCommand.Execute(null);
+        fixture.IncludeUv = false;
+        Await(page.CheckItemCommand.ExecuteAsync(null));
+        Check(page.Selected is { Item.IsMissing: true, CanRemove: false } && page.WatchCount == 2,
+            "The missing watch allowed changes or disappeared");
+        Frame("missing", 1000, 700);
+        page.ToggleWatchCommand.Execute(null);
+        Check(!page.Rows.Any(x => x.Item.IsMissing), "Unmonitored missing entries stayed visible");
         page.Selected = page.Rows.Single(x => x.Item.Id == "app:lm-studio");
         page.ToggleWatchCommand.Execute(null);
         fixture.Pause = new(TaskCreationOptions.RunContinuationsAsynchronously);
