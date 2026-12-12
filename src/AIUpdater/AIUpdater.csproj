@@ -14,10 +14,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="KeepShell" Version="0.1.549" />
-    <PackageReference Include="KeepShell.Automation" Version="0.1.549" />
-    <PackageReference Include="KeepShell.Agents" Version="0.1.549" />
-    <PackageReference Include="KeepShell.Updates" Version="0.1.549" />
+    <PackageReference Include="KeepShell" Version="0.1.554" />
+    <PackageReference Include="KeepShell.Automation" Version="0.1.554" />
+    <PackageReference Include="KeepShell.Agents" Version="0.1.554" />
+    <PackageReference Include="KeepShell.Updates" Version="0.1.554" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
   </ItemGroup>
