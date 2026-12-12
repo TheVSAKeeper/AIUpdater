@@ -155,6 +155,9 @@ internal static partial class AppLog
     [LoggerMessage(EventId = 1402, Level = LogLevel.Warning, Message = "Сбой загрузки {Url} – переключение на Atom-ленту {AtomUrl}")]
     public static partial void ChangelogHttpFallbackToAtom(this ILogger logger, Exception exception, string url, string atomUrl);
 
+    [LoggerMessage(EventId = 1405, Level = LogLevel.Information, Message = "GitHub API вернул HTTP {Status}. Следующий запрос возможен с {RetryAt:O}.")]
+    public static partial void GitHubRetryScheduled(this ILogger logger, int status, DateTimeOffset retryAt);
+
     [LoggerMessage(EventId = 1403, Level = LogLevel.Information, Message = "Команда {Executable} (аргументов: {ArgCount}) выполнена за {ElapsedMs} мс ({OutputLength} симв.)")]
     public static partial void ExternalCommandCompleted(this ILogger logger, string executable, int argCount, int outputLength, long elapsedMs);
 

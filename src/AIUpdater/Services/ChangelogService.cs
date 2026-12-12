@@ -135,7 +135,7 @@ public sealed class ChangelogService(
                 SchemaVersion = ChangelogDocument.CurrentSchemaVersion,
                 StageId = stage.Id,
                 UpdatedAt = DateTimeOffset.UtcNow,
-                ETag = etag ?? cached?.ETag,
+                ETag = etag,
                 Releases = merged,
             };
 

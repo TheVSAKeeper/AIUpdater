@@ -20,7 +20,7 @@ public sealed class GitHubReleasesChangelogParser(
         var trimmed = raw.TrimStart();
         if (trimmed.StartsWith('<'))
         {
-            return AtomChangelogParser.ParseAtom(raw);
+            return AtomChangelogParser.ParseAtom(raw, tagPattern);
         }
 
         using var document = JsonDocument.Parse(raw);
@@ -38,7 +38,7 @@ public sealed class GitHubReleasesChangelogParser(
             elements.Add(root);
         }
 
-        var hasRustPrefix = elements.Any(element =>
+        var hasRustPrefix = tagPattern is null && elements.Any(element =>
             element.ValueKind == JsonValueKind.Object
             && element.TryGetProperty("tag_name", out var tagProp)
             && (tagProp.GetString()?.StartsWith("rust-v", StringComparison.OrdinalIgnoreCase) ?? false));

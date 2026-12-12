@@ -18,6 +18,7 @@ public sealed class ChangelogContentFetcher : IChangelogContentFetcher
     private static readonly HttpClient SharedClient = CreateClient();
     private readonly HttpClient _client;
     private readonly ILogger _logger;
+    private long _gitHubRetryTicks;
 
     public ChangelogContentFetcher(HttpClient? client = null, ILogger<ChangelogContentFetcher>? logger = null)
     {
@@ -36,6 +37,7 @@ public sealed class ChangelogContentFetcher : IChangelogContentFetcher
         string? cachedETag,
         CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.Equals(source.Format, "agy", StringComparison.OrdinalIgnoreCase)
             || string.Equals(source.DownloadUrl, "local://agy-changelog", StringComparison.OrdinalIgnoreCase))
         {
@@ -48,6 +50,13 @@ public sealed class ChangelogContentFetcher : IChangelogContentFetcher
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Get, source.DownloadUrl);
+        var atomUrl = source.PageUrl is not null && source.Format is "github" or "github-releases" or "antigravity-cli" or "opencode-releases"
+            ? source.PageUrl.TrimEnd('/') + ".atom"
+            : null;
+        if (atomUrl is not null && GitHubApiPaused(request.RequestUri))
+        {
+            return (await DownloadUrlAsync(atomUrl, cancellationToken), null, false);
+        }
         if (!string.IsNullOrWhiteSpace(cachedETag) && EntityTagHeaderValue.TryParse(cachedETag, out var etagValue))
         {
             request.Headers.IfNoneMatch.Add(etagValue);
@@ -56,7 +65,8 @@ public sealed class ChangelogContentFetcher : IChangelogContentFetcher
         var startedAt = Stopwatch.GetTimestamp();
         try
         {
-            using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            using var response = await _client.SendAsync(request, cancellationToken);
+            RecordGitHubRetry(request.RequestUri, response);
             if (response.StatusCode == HttpStatusCode.NotModified)
             {
                 _logger.ChangelogHttpNotModified(source.DownloadUrl);
@@ -69,9 +79,8 @@ public sealed class ChangelogContentFetcher : IChangelogContentFetcher
             _logger.ChangelogHttpFetched(source.DownloadUrl, content.Length, etag is not null, (long)Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds);
             return (content, etag, false);
         }
-        catch (HttpRequestException exception) when ((source.Format is "github" or "github-releases" or "antigravity-cli") && source.PageUrl is not null)
+        catch (HttpRequestException exception) when (atomUrl is not null && !cancellationToken.IsCancellationRequested)
         {
-            var atomUrl = source.PageUrl.TrimEnd('/') + ".atom";
             _logger.ChangelogHttpFallbackToAtom(exception, source.DownloadUrl, atomUrl);
             var atomContent = await DownloadUrlAsync(atomUrl, cancellationToken);
             return (atomContent, null, false);
@@ -80,9 +89,56 @@ public sealed class ChangelogContentFetcher : IChangelogContentFetcher
 
     public async Task<string> DownloadUrlAsync(string url, CancellationToken cancellationToken)
     {
-        using var response = await _client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        if (GitHubApiPaused(request.RequestUri))
+        {
+            throw new HttpRequestException("GitHub временно ограничил запросы. Повторите попытку позднее.");
+        }
+        using var response = await _client.SendAsync(request, cancellationToken);
+        RecordGitHubRetry(request.RequestUri, response);
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsStringAsync(cancellationToken);
+    }
+
+    private bool GitHubApiPaused(Uri? uri) =>
+        uri?.Host == "api.github.com" && Interlocked.Read(ref _gitHubRetryTicks) > DateTimeOffset.UtcNow.UtcTicks;
+
+    private void RecordGitHubRetry(Uri? uri, HttpResponseMessage response)
+    {
+        if (uri?.Host != "api.github.com" || response.StatusCode is not (HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests))
+        {
+            return;
+        }
+
+        var headers = response.Headers;
+        var now = DateTimeOffset.UtcNow;
+        var until = headers.RetryAfter?.Date;
+        if (headers.RetryAfter?.Delta is { } delay && delay <= DateTimeOffset.MaxValue - now)
+        {
+            until = now + delay;
+        }
+        if (headers.TryGetValues("X-RateLimit-Remaining", out var remaining) && remaining.FirstOrDefault() == "0"
+            && headers.TryGetValues("X-RateLimit-Reset", out var reset) && long.TryParse(reset.FirstOrDefault(), out var seconds)
+            && seconds > now.ToUnixTimeSeconds() && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds())
+        {
+            var resetAt = DateTimeOffset.FromUnixTimeSeconds(seconds);
+            if (until is null || resetAt > until)
+            {
+                until = resetAt;
+            }
+        }
+        if (until is { } retry && retry > now)
+        {
+            long previous;
+            do
+            {
+                previous = Interlocked.Read(ref _gitHubRetryTicks);
+                if (previous >= retry.UtcTicks) return;
+            }
+            while (Interlocked.CompareExchange(ref _gitHubRetryTicks, retry.UtcTicks, previous) != previous);
+            _logger.GitHubRetryScheduled((int)response.StatusCode, retry);
+        }
     }
 
     public string? FindAgyExecutable()

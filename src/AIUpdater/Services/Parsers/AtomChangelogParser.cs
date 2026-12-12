@@ -1,4 +1,7 @@
 ﻿using AIUpdater.Models;
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace AIUpdater.Services.Parsers;
@@ -11,27 +14,33 @@ public sealed class AtomChangelogParser : IChangelogFormatParser
     public IReadOnlyList<ChangelogRelease> Parse(string raw) =>
         ParseAtom(raw);
 
-    public static List<ChangelogRelease> ParseAtom(string xml)
+    public static List<ChangelogRelease> ParseAtom(string xml, string? tagPattern = null)
     {
         var releases = new List<ChangelogRelease>();
-        var doc = XDocument.Parse(xml);
-        XNamespace ns = "http://www.w3.org/2005/Atom";
-        var entries = doc.Descendants(ns + "entry").Take(40).ToList();
-        var hasRustPrefix = entries.Any(entry =>
+        XDocument doc;
+        try
         {
-            var id = entry.Element(ns + "id")?.Value ?? "";
-            var tag = id.Contains('/') ? id[(id.LastIndexOf('/') + 1)..] : "";
-            return tag.StartsWith("rust-v", StringComparison.OrdinalIgnoreCase);
-        });
+            doc = XDocument.Parse(xml);
+        }
+        catch (XmlException exception)
+        {
+            throw new InvalidDataException("Не удалось прочитать ленту выпусков Atom.", exception);
+        }
+        XNamespace ns = "http://www.w3.org/2005/Atom";
+        static string ReadTag(string? id) => id is not null && id.Contains('/') ? id[(id.LastIndexOf('/') + 1)..] : "";
+        var entries = doc.Descendants(ns + "entry")
+            .Select(entry => (Entry: entry, Tag: ReadTag(entry.Element(ns + "id")?.Value)))
+            .Where(item => tagPattern is null || Regex.IsMatch(item.Tag, tagPattern, RegexOptions.CultureInvariant))
+            .Take(40).ToList();
+        var hasRustPrefix = tagPattern is null && entries.Any(item => item.Tag.StartsWith("rust-v", StringComparison.OrdinalIgnoreCase));
 
         var stableCount = 0;
         var prereleaseCount = 0;
-        foreach (var entry in entries)
+        foreach (var (entry, tag) in entries)
         {
             var title = entry.Element(ns + "title")?.Value?.Trim() ?? "";
             var updated = ChangelogParseHelper.FormatIsoDate(entry.Element(ns + "updated")?.Value);
-            var id = entry.Element(ns + "id")?.Value ?? "";
-            var tagFromId = id.Contains('/') ? id[(id.LastIndexOf('/') + 1)..] : title;
+            var tagFromId = tag.Length > 0 ? tag : title;
             if (hasRustPrefix && !tagFromId.StartsWith("rust-v", StringComparison.OrdinalIgnoreCase))
             {
                 continue;

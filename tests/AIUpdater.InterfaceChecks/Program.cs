@@ -302,6 +302,7 @@ internal static partial class Program
         Check(ghParsed.Count == 1 && ghParsed[0].Version == "7.5.4" && ghParsed[0].Groups[0].Category == ChangeCategory.Fixed,
             "GitHub releases parser failed to parse github-releases JSON");
         var openCodeSource = stages.Single(stage => stage.Id == "OpenCode CLI").GetChangelogSource();
+        CheckGitHubFallback(stages.Single(stage => stage.Id == "OpenCode CLI"), parsers, cacheDir);
         var openCodeParsed = changelogService.ParseReleases(
             """
             [
