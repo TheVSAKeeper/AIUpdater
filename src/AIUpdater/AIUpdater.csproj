@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AIUpdater.InterfaceChecks" />
+    <InternalsVisibleTo Include="AIUpdater.Inspector" />
     <Resource Include="Assets\AIUpdater.ico" />
     <Resource Include="Assets\AIUpdater.png" />
     <None Update="Scripts\*.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" TargetPath="%(Filename)%(Extension)" />

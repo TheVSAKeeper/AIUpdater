@@ -5,4 +5,7 @@
     <Folder Name="/tests/">
         <Project Path="tests/AIUpdater.InterfaceChecks/AIUpdater.InterfaceChecks.csproj" />
     </Folder>
+    <Folder Name="/tools/">
+        <Project Path="tools/AIUpdater.Inspector/AIUpdater.Inspector.csproj" />
+    </Folder>
 </Solution>

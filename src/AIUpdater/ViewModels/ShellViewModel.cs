@@ -94,6 +94,8 @@ public sealed class ShellViewModel : ShellViewModelBase, IAppNavigator, IDisposa
     }
 
     protected override void NavigateToSettings() => Navigate(SectionKey.Settings);
+    protected override IEnumerable<NavigationItem> GetExtraNavigationItems() => [_settingsItem];
+
     protected override void OnSelectionChanged(NavigationItem? value)
     {
         if (value is not null) Preferences.LastPage = value.Key;

@@ -5,10 +5,14 @@ using AIUpdater.ViewModels;
 using AIUpdater.Views;
 using KeepShell.Automation;
 using KeepShell.Bootstrap;
+using KeepShell.Updates;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Windows;
 
@@ -62,31 +66,36 @@ internal sealed class GalleryHost(
             settings.SetValue(ThemeManager.SettingsKeyName, arguments.Themes[0]);
             AppThemes.Apply(settings);
             using var logging = KeepShellLogging.Bootstrap(new() { LogsDirectory = paths.LogsDirectory, FileNamePrefix = "app-", WriteToDebug = false });
-            var backend = new GalleryBackend();
-            using var services = App.ConfigureServices(settings, logging, paths, collection =>
-            {
-                collection.AddSingleton<IChangelogContentFetcher>(backend);
-                collection.AddSingleton<IUpdaterProcessRunner>(backend);
-                collection.AddSingleton<IDotNetPackageService>(backend);
-                collection.AddSingleton<IChangelogTranslator, GalleryTranslator>();
-            });
+            using var services = App.ConfigureServices(settings, logging, paths, ConfigureDemo);
             var galleryLogger = services.GetRequiredService<ILogger<GalleryHost>>();
             galleryLogger.GalleryStarted(arguments.Directory, arguments.Pages.Count, arguments.FontScale);
-            var mainWindow = services.GetRequiredService<MainWindow>();
-            var host = new GalleryHost(
-                mainWindow,
-                arguments.Pages,
-                services.GetRequiredService<ILogger<App>>(),
-                services.GetRequiredService<ILogger<FileStageResultStore>>(),
-                services.GetRequiredService<ILogger<DotNetPackageService>>(),
-                paths);
-            services.GetRequiredService<KeepShell.Diagnostics.PerformanceMonitor>().ReportStartup(TimeSpan.FromMilliseconds(420));
-            services.GetRequiredService<KeepShell.Diagnostics.DiagnosticsCollector>().CaptureMachine(mainWindow);
+            var host = Create(services, arguments.Pages);
             var exitCode = await GalleryRunner.RunAsync(host, arguments);
             galleryLogger.GalleryCompleted(exitCode, (long)Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds);
             return exitCode;
         }
         finally { settings.Close(); }
+    }
+
+    internal static void ConfigureDemo(IServiceCollection collection)
+    {
+        var backend = new GalleryBackend();
+        collection.AddSingleton<IChangelogContentFetcher>(backend);
+        collection.AddSingleton<IUpdaterProcessRunner>(backend);
+        collection.AddSingleton<IDotNetPackageService>(backend);
+        collection.AddSingleton<IChangelogTranslator, GalleryTranslator>();
+        collection.AddHttpClient(GitHubReleaseSource.HttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new DemoReleaseHandler());
+    }
+
+    internal static GalleryHost Create(IServiceProvider services, IReadOnlyList<string> pages)
+    {
+        var window = services.GetRequiredService<MainWindow>();
+        services.GetRequiredService<KeepShell.Diagnostics.PerformanceMonitor>().ReportStartup(TimeSpan.FromMilliseconds(420));
+        services.GetRequiredService<KeepShell.Diagnostics.DiagnosticsCollector>().CaptureMachine(window);
+        return new GalleryHost(window, pages, services.GetRequiredService<ILogger<App>>(),
+            services.GetRequiredService<ILogger<FileStageResultStore>>(),
+            services.GetRequiredService<ILogger<DotNetPackageService>>(), services.GetRequiredService<AppPaths>());
     }
 
     public async Task ArrangeAsync()
@@ -137,6 +146,15 @@ internal sealed class GalleryHost(
             return context.Save(item.Name);
         }
         finally { dialog?.CancelCommand.Execute(null); }
+    }
+
+    private sealed class DemoReleaseHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new { tag_name = "v" + ApplicationRelease.VersionText, assets = Array.Empty<object>() }),
+            });
     }
 
     private sealed class GalleryBackend : IChangelogContentFetcher, IUpdaterProcessRunner, IDotNetPackageService
