@@ -67,7 +67,7 @@
                 <RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="32" /><ColumnDefinition Width="2.2*" /><ColumnDefinition Width="1.1*" />
+                <ColumnDefinition Width="32" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="1.3*" />
                 <ColumnDefinition Width="1.1*" /><ColumnDefinition Width="1.7*" /><ColumnDefinition Width="32" />
             </Grid.ColumnDefinitions>
             <Border Grid.Row="2" Grid.ColumnSpan="6" Background="{DynamicResource Bg.Base}" CornerRadius="5" Margin="0,10,0,0"

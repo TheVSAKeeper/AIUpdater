@@ -44,19 +44,8 @@
             <CheckBox x:Name="ActiveOnlyToggle" DockPanel.Dock="Right" Content="Только в работе" IsChecked="{Binding ShowActiveOnly}"
                       Margin="16,0,0,0" VerticalAlignment="Center" Visibility="{Binding IsRunning, Converter={StaticResource BoolVisibility}}" />
             <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="{Binding SummaryText}" Foreground="{DynamicResource Fg.Secondary}" TextTrimming="CharacterEllipsis"
-                           Visibility="{Binding CanStartRun, Converter={StaticResource BoolVisibility}}">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Preferences.UseUpdateTiles}" Value="True">
-                                    <Setter Property="TextWrapping" Value="Wrap" />
-                                    <Setter Property="Margin" Value="0,0,12,0" />
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
+                <TextBlock Text="{Binding SummaryText}" Foreground="{DynamicResource Fg.Secondary}" TextWrapping="Wrap" Margin="0,0,12,0"
+                           Visibility="{Binding CanStartRun, Converter={StaticResource BoolVisibility}}" />
                 <TextBlock x:Name="OperationTitleText" Text="{Binding OperationTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Accent.Text}"
                            Visibility="{Binding IsRunning, Converter={StaticResource BoolVisibility}}" />
             </StackPanel>
@@ -98,7 +87,7 @@
                     </Style>
                 </Grid.Style>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="32" /><ColumnDefinition Width="2.2*" /><ColumnDefinition Width="1.1*" />
+                    <ColumnDefinition Width="32" /><ColumnDefinition Width="2*" /><ColumnDefinition Width="1.3*" />
                     <ColumnDefinition Width="1.1*" /><ColumnDefinition Width="1.7*" /><ColumnDefinition Width="32" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Grid.Column="1" Text="Компонент" Foreground="{DynamicResource Fg.Muted}" />

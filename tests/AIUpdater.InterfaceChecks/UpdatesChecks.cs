@@ -69,6 +69,22 @@ internal static partial class Program
                 $"Updates toolbar/list overflowed horizontally at scale {scale}");
             Check(((ScrollViewer)updatesView.FindName("ComponentsScroll")).ActualHeight >= 250,
                 $"Updates viewport collapsed at scale {scale}");
+            foreach (var label in new[] { shell.Updates.SummaryText, "Установлено", "Доступно" })
+            {
+                var block = Descendants<TextBlock>(updatesView).Single(text => text.IsVisible && text.Text == label);
+                var fullText = new TextBlock
+                {
+                    Text = label,
+                    FontFamily = block.FontFamily,
+                    FontSize = block.FontSize,
+                    FontWeight = block.FontWeight,
+                    TextWrapping = block.TextWrapping
+                };
+                var width = block.TextWrapping == TextWrapping.NoWrap ? double.PositiveInfinity : block.ActualWidth;
+                fullText.Measure(new(width, double.PositiveInfinity));
+                Check(fullText.DesiredSize.Width <= block.ActualWidth + 1 && fullText.DesiredSize.Height <= block.ActualHeight + 1,
+                    $"Updates text '{label}' clipped at scale {scale}: needs {fullText.DesiredSize}, got {block.RenderSize}");
+            }
         }
 
         window.SetCurrentValue(FrameworkElement.WidthProperty, 1200d);
