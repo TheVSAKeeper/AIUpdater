@@ -147,7 +147,7 @@ internal static class PythonSource
         {
             var python = data.Items[index];
             data.Items[index] = python with { Dependencies = [.. python.Dependencies, owner] };
-            if (version != "" && ComponentVersions.Compare(version, python.Version) is VersionComparison.Update or VersionComparison.Ahead)
+            if (version != "" && VersionRequirement.Matches(python.Version, version) == false)
                 problems.Add("Базовый интерпретатор изменился после создания окружения.");
         }
         if (problems.Count != 0)

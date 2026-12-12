@@ -40,6 +40,7 @@ public sealed record DiscoveredComponent(
     public DateTimeOffset CheckedAt { get; init; }
 
     internal WinGetTarget? Target { get; init; }
+    internal string[] SdkVersions { get; init; } = [];
 }
 
 internal sealed record WinGetTarget(string Id, string Scope, string Installed, string Available, string Location, string Registration);

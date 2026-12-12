@@ -706,6 +706,7 @@ internal static partial class Program
         CheckEnvironmentDiscovery(output);
         CheckJetBrainsDiscovery(output);
         CheckDiscoveryMetadata().GetAwaiter().GetResult();
+        CheckProjectDiagnostics(output);
         TranslationAgentSettings.Default = new(Path.Combine(output, "translation-settings.json"));
         TranslationAgentSettings.Default.Save(TranslationAgentSettings.Default.Current with { Automatic = false });
         KeepShell.Testing.PackScheme.Ensure();
