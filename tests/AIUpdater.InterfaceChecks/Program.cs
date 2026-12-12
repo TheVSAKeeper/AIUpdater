@@ -704,6 +704,7 @@ internal static partial class Program
         Directory.CreateDirectory(output);
         Task.Run(() => CheckDesktopDiscovery(output)).GetAwaiter().GetResult();
         CheckEnvironmentDiscovery(output);
+        CheckJetBrainsDiscovery(output);
         TranslationAgentSettings.Default = new(Path.Combine(output, "translation-settings.json"));
         TranslationAgentSettings.Default.Save(TranslationAgentSettings.Default.Current with { Automatic = false });
         KeepShell.Testing.PackScheme.Ensure();
