@@ -39,7 +39,7 @@ foreach ($portable in @($false, $true))
     }
     & dotnet @arguments
     if ($LASTEXITCODE -ne 0) { throw "Ошибка сборки $edition" }
-    foreach ($name in @('AIUpdater.exe', 'Update-Codex.ps1', 'Check-Updates.ps1', 'Manage-Components.ps1'))
+    foreach ($name in @('AIUpdater.exe', 'Update-Codex.ps1', 'Check-Updates.ps1', 'Manage-Components.ps1', 'Manage-Nvm.ps1'))
     {
         if (-not (Test-Path -LiteralPath (Join-Path $directory $name)))
         {

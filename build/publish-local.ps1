@@ -20,7 +20,7 @@ if (-not (Test-Path -LiteralPath $executable))
 {
     throw "Приложение не найдено: $executable"
 }
-foreach ($scriptName in @('Update-Codex.ps1', 'Check-Updates.ps1', 'Manage-Components.ps1'))
+foreach ($scriptName in @('Update-Codex.ps1', 'Check-Updates.ps1', 'Manage-Components.ps1', 'Manage-Nvm.ps1'))
 {
     if (-not (Test-Path -LiteralPath (Join-Path $publishDirectory $scriptName)))
     {

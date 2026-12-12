@@ -297,13 +297,23 @@ function Invoke-CheckStage
             {
                 if ($null -eq $installed) { $installed = Get-ToolVersion 'node' }
                 if ($null -eq $installed) { throw 'Could not read the active Node version' }
+                $available = $null
                 try
                 {
                     $available = Get-NodeLatestVersion $installed
+                    if ((Compare-PackageVersions $installed $available) -lt 0)
+                    {
+                        $plan = Get-NvmSwitchPlan $installed $available
+                        if ($plan.Warning)
+                        {
+                            Write-CheckResult $Stage 'AVAILABLE' $plan.Warning $installed $available -Info $plan.Warning -ReadOnly
+                            return
+                        }
+                    }
                 }
                 catch
                 {
-                    Write-CheckResult $Stage 'ERROR' $_.Exception.Message $installed -Info $_.Exception.Message
+                    Write-CheckResult $Stage 'ERROR' $_.Exception.Message $installed $available -Info $_.Exception.Message -ReadOnly
                     return
                 }
                 Compare-CheckVersions $Stage $installed $available

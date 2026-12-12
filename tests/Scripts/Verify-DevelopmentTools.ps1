@@ -168,6 +168,12 @@ if ($script:commands.Count -ne 1 -or $script:commands[0][0] -ne 'uninstall' -or 
     throw 'Standalone Node uninstall selected a different release line'
 }
 function Get-DevelopmentToolOwner { param($Stage) return 'nvm' }
+function Get-NvmSwitchPlan { return [pscustomobject]@{ Warning=''; Installed=$false; Packages=@{}; Modern=$false } }
+function Assert-NvmSwitchResult
+{
+    param($Plan, $Version)
+    if ((Get-ToolVersion 'node') -ne $Version) { throw 'Active Node version was not checked' }
+}
 $script:nodeVersion = '22.15.0'
 function Get-ToolVersion { param($Tool) return $script:nodeVersion }
 $script:nodeIndex = '[{"version":"v26.1.0"},{"version":"v22.23.4"},{"version":"v22.16.0"},{"version":"v22.24.0-rc.1"}]'

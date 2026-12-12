@@ -1,5 +1,7 @@
 ﻿$script:DotNetSdkMutexName = 'Global\AIUpdater.DotNetSdk'
 
+. (Join-Path $PSScriptRoot 'Manage-Nvm.ps1')
+
 function Get-StageDefinitions
 {
     return [ordered]@{
@@ -250,6 +252,26 @@ function Get-NpmLatestVersion
     return $latest
 }
 
+function Read-NpmGlobalList
+{
+    param([string[]]$NpmOptions = @())
+
+    $result = Invoke-CommandCapture -FilePath 'npm' -Arguments ($NpmOptions + @('list', '-g', '--depth=0', '--json', '--silent')) -NoLogCommand
+    if ($result.ExitCode -ne 0) { throw "Не удалось прочитать глобальные пакеты npm (код $( $result.ExitCode ))" }
+    $data = $result.Text | ConvertFrom-Json -ErrorAction Stop
+    if ($data -isnot [pscustomobject] -or $data.PSObject.Properties['error'] -or
+        -not ($data.PSObject.Properties['dependencies'] -or $data.PSObject.Properties['name'] -or $data.PSObject.Properties['path']))
+    {
+        throw 'Unexpected npm list response'
+    }
+    $dependencies = $data.PSObject.Properties['dependencies']
+    if ($null -ne $dependencies -and $dependencies.Value -isnot [pscustomobject])
+    {
+        throw 'Expected an npm dependencies object'
+    }
+    return $dependencies
+}
+
 function Get-NpmGlobalPackageState
 {
     param([string[]]$PackageName, [string[]]$NpmOptions = @())
@@ -263,24 +285,7 @@ function Get-NpmGlobalPackageState
 
     try
     {
-        $result = Invoke-CommandCapture -FilePath 'npm' -Arguments ($NpmOptions + @('list', '-g', '--depth=0', '--json', '--silent')) -NoLogCommand
-        if ($result.ExitCode -ne 0)
-        {
-            Write-Log "npm global list failed: $( $result.ExitCode ): $( $result.Text )"
-            $state.Detail = "Не удалось прочитать глобальные пакеты npm (код $( $result.ExitCode ))"
-            return $state
-        }
-        $data = $result.Text | ConvertFrom-Json
-        if ($data -isnot [pscustomobject] -or $data.PSObject.Properties['error'] -or
-            -not ($data.PSObject.Properties['dependencies'] -or $data.PSObject.Properties['name'] -or $data.PSObject.Properties['path']))
-        {
-            throw 'Unexpected npm list response'
-        }
-        $dependencies = $data.PSObject.Properties['dependencies']
-        if ($null -ne $dependencies -and $dependencies.Value -isnot [pscustomobject])
-        {
-            throw 'Expected a dependencies object'
-        }
+        $dependencies = Read-NpmGlobalList $NpmOptions
         $matchesInPrefix = @(foreach ($name in $PackageName)
         {
             if ($null -ne $dependencies -and $null -ne $dependencies.Value.PSObject.Properties[$name])
@@ -369,8 +374,18 @@ function Get-NvmShimPrefix
     }
     if ((Get-DevelopmentToolOwner 'Node.js LTS') -ne 'nvm') { throw 'Не подтверждена активная установка NVM.' }
     $proxyHash = (Get-FileHash -LiteralPath (Join-Path $homeDir 'proxy.exe') -Algorithm SHA256 -ErrorAction Stop).Hash
+    $node = Join-Path $directory 'node.exe'
+    # В NVM 2 node.exe — отдельно подписанный shim, а команды модулей используют proxy.exe.
+    $nodeSignature = Get-AuthenticodeSignature -LiteralPath $node -ErrorAction Stop
+    $nvmSignature = Get-AuthenticodeSignature -LiteralPath $nvm.Source -ErrorAction Stop
+    if ($nodeSignature.Status -ne 'Valid' -or $nvmSignature.Status -ne 'Valid' -or
+        $nodeSignature.SignerCertificate.Subject -ne $nvmSignature.SignerCertificate.Subject)
+    {
+        throw 'Не удалось подтвердить подписи Node.js и NVM.'
+    }
     foreach ($file in $Path,(Join-Path $directory 'npm.exe'))
     {
+        if ($file -eq $node) { continue }
         if ((Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash -ne $proxyHash)
         {
             throw 'Исполняемый файл отличается от прокси NVM.'
@@ -1393,13 +1408,7 @@ function Update-DevelopmentTool
         if ($null -eq $installed) { throw 'Could not read the active Node version' }
         $available = Get-NodeLatestVersion $installed
         if ((Compare-PackageVersions $installed $available) -ge 0) { Write-Log 'Node is already up to date in its release line'; return }
-        Invoke-LoggedCommand 'nvm' @('install', $available)
-        Invoke-LoggedCommand 'nvm' @('use', $available)
-        $actual = Get-ToolVersion 'node'
-        if ($null -eq $actual -or (Compare-PackageVersions $actual $available) -ne 0)
-        {
-            throw "Node $available was requested, but the active version is $actual; check project pins and NVM configuration"
-        }
+        Invoke-NvmSwitch $installed $available
         return
     }
     Assert-DevelopmentUpdateAllowed $Stage
