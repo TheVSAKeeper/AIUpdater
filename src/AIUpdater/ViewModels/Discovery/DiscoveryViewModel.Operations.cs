@@ -147,6 +147,15 @@ public sealed partial class DiscoveryViewModel
 
             Notice = change == null ? "Идёт проверка. Установленные программы не изменяются." : "Сверяем результат с установленной версией.";
             var snapshot = await _scanner.ScanAsync(request, source.Token);
+            var current = change == null ? null : snapshot.Items.FirstOrDefault(x => x.Id == change.Id &&
+                string.Equals(x.Location, change.Location, StringComparison.OrdinalIgnoreCase));
+            if (change != null && remove && current == null &&
+                !await Task.Run(() => DiscoveryMachine.ConfirmedAbsent(change.Location), source.Token))
+            {
+                actionError ??= "Удаление не подтверждено. Проверьте прежнее расположение программы.";
+                var issue = new DiscoveryIssue(change.Name, "Файл остался на диске или недоступен для проверки · " + change.Location);
+                snapshot = snapshot with { Issues = [.. snapshot.Issues, issue] };
+            }
             var watched = _preferences.Current.Names;
             var saved = true;
             try { _history = await Task.Run(() => _store.Save(snapshot, request, watched, source.Token, _history), source.Token); }
@@ -172,8 +181,6 @@ public sealed partial class DiscoveryViewModel
             }
             if (change != null)
             {
-                var current = snapshot.Items.FirstOrDefault(x => x.Id == change.Id &&
-                    string.Equals(x.Location, change.Location, StringComparison.OrdinalIgnoreCase));
                 var confirmed = remove ? current == null && snapshot.Issues.Length == 0 :
                     current?.Version == change.Available && current.Problems.Length == 0;
                 if (!confirmed) actionError ??= "Ожидаемое изменение не подтверждено. Проверьте установку ещё раз.";

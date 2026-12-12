@@ -78,8 +78,9 @@ internal static class DesktopSource
                     problems.Add("В PATH есть ещё одна установка этой команды.");
                 var verified = exists && VerifyFile(product, r, file, problems);
                 var exact = catalog.Length == 1 && catalog[0].Installed.Length > 0 &&
+                    string.Equals(catalog[0].Name, Regex.Replace(r.Name.Trim(), @"\s+", " "), StringComparison.OrdinalIgnoreCase) &&
                     string.Equals(catalog[0].Installed, r.Version, StringComparison.OrdinalIgnoreCase);
-                if (catalog.Length == 1 && !exact) problems.Add("WinGet не подтвердил точную установленную версию.");
+                if (catalog.Length == 1 && !exact) problems.Add("WinGet не подтвердил название и версию установки.");
                 if (product.Id == "opencode-desktop") CheckPending(machine, notes, problems);
                 if (product.Id == "lm-studio")
                 {

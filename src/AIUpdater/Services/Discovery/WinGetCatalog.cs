@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace AIUpdater.Services.Discovery;
 
-internal sealed record WinGetEntry(string Id, string Installed, string Available)
+internal sealed record WinGetEntry(string Id, string Name, string Installed, string Available)
 {
     internal static bool IsVersion(string text) => Regex.IsMatch(text, @"^v?[0-9][0-9A-Za-z._+-]*\z");
 }
@@ -33,7 +33,7 @@ internal sealed class WinGetCatalog
                 if (!DesktopSource.IsPackageId(fields[index])) continue;
                 var values = fields[(index + 1)..];
                 var valid = values.Length is 1 or 2 && values.All(WinGetEntry.IsVersion);
-                result._entries.Add(new(fields[index], valid ? values[0] : "",
+                result._entries.Add(new(fields[index], string.Join(" ", fields[..index]), valid ? values[0] : "",
                     valid && values.Length == 2 ? values[1] : ""));
                 break;
             }

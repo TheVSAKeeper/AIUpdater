@@ -76,7 +76,8 @@ internal static partial class Program
 
         foreach (var incorrect in new[] { row + row, "uv astral-sh.uv < 0.13.6 0.13.15", "uv astral-sh.uv 0.13.7 0.13.15",
                      "uv astral-sh.uv 0.13.6 0.13.15…", "uv astral-sh.uv-preview 0.13.6 0.13.15", "uv astral-sh.uv 0.13.6 0.12.0",
-                     "uv astral-sh.uv 0.13.6 --force", "uv astral-sh.uv 0.13.6 0.13.15 winget" })
+                     "uv astral-sh.uv 0.13.6 --force", "uv astral-sh.uv 0.13.6 0.13.15 winget",
+                     "Other Product astral-sh.uv 0.13.6 0.13.15", "uv Preview astral-sh.uv 0.13.6" })
         {
             process.Table = table + incorrect;
             Check(Find().Target is null, "Ambiguous WinGet row became actionable: " + incorrect);

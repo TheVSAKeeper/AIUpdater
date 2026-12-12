@@ -28,6 +28,7 @@ internal static partial class Program
         public bool FailScan { get; set; }
         public TaskCompletionSource? Pause { get; set; }
         public string UvVersion { get; set; } = "0.13.6";
+        public string UvLocation { get; set; } = @"C:\Tools\uv\uv.exe";
         public bool IncludeUv { get; set; } = true;
         public DiscoveryIssue[] Issues { get; set; } = [];
         public DiscoveredComponent[]? Inventory { get; set; }
@@ -45,7 +46,7 @@ internal static partial class Program
 
         public DiscoveredComponent[] FixtureItems()
         {
-            const string uv = @"C:\Tools\uv\uv.exe";
+            var uv = UvLocation;
             var rows = new List<DiscoveredComponent>
             {
                 new("retired:google-jules", "Jules · остаток установки", ComponentGroup.Diagnostics, "0.1.42", @"C:\Tools\npm\node_modules\@google\jules", "npm · @google/jules")
@@ -133,7 +134,7 @@ internal static partial class Program
     private static async Task CheckDiscoveryOperations(string output)
     {
         var path = Path.Combine(output, "controls-" + Guid.NewGuid().ToString("N"));
-        var fixture = new DiscoveryFixture { Folder = output };
+        var fixture = new DiscoveryFixture { Folder = output, UvLocation = Path.Combine(path, "uv.exe") };
         var settings = new MemorySettings();
         DiscoveryViewModel Create() => new(fixture, new(new AppPaths(path, path)), settings, fixture, fixture, fixture,
             NullLogger<DiscoveryViewModel>.Instance);
@@ -201,6 +202,13 @@ internal static partial class Program
         await vm.UpdateCommand.ExecuteAsync(null);
         Check(vm.WatchUpdates == 0 && vm.Selected?.Item.Version == "0.13.15" && !vm.UpdateCommand.CanExecute(null),
             "Update success did not follow the observed version");
+        WriteFixture(fixture.UvLocation);
+        await vm.RemoveCommand.ExecuteAsync(null);
+        Check(vm.Selected?.Item is { IsStale: true, IsMissing: false } && vm.Notice.Contains("не подтвержден") &&
+            vm.HasIssues, "A removed registration was mistaken for a confirmed uninstall while the file still existed");
+        fixture.IncludeUv = true;
+        await vm.CheckItemCommand.ExecuteAsync(null);
+        File.Delete(fixture.UvLocation);
         await vm.RemoveCommand.ExecuteAsync(null);
         Check(vm.Selected?.Item.IsMissing == true && !vm.RemoveCommand.CanExecute(null) && vm.Changes.Length >= 2,
             "Confirmed removal did not preserve the watch and history");

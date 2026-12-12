@@ -55,6 +55,15 @@ internal sealed record DiscoveryMachine(
     internal static bool SamePath(string first, string second) =>
         LocalPath(first) && LocalPath(second) && string.Equals(PhysicalPath(first), PhysicalPath(second), StringComparison.OrdinalIgnoreCase);
 
+    internal static bool ConfirmedAbsent(string path)
+    {
+        if (!LocalPath(path) || !Directory.Exists(Path.GetPathRoot(path))) return false;
+        try { File.GetAttributes(path); }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return true; }
+        catch (Exception ex) when (ReadError(ex)) { }
+        return false;
+    }
+
     internal static bool ReadError(Exception exception) => exception is IOException or UnauthorizedAccessException
         or SecurityException or ArgumentException or NotSupportedException or InvalidDataException
         or System.Text.Json.JsonException or System.Xml.XmlException;
