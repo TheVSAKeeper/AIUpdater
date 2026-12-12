@@ -271,4 +271,7 @@ internal static partial class AppLog
 
     [LoggerMessage(EventId = 1720, Level = LogLevel.Information, Message = "Параметры внешнего вида сброшены к значениям по умолчанию")]
     public static partial void AppearanceResetToDefaults(this ILogger logger);
+
+    [LoggerMessage(EventId = 1730, Level = LogLevel.Warning, Message = "Не удалось проверить версию AI Updater")]
+    public static partial void ApplicationReleaseCheckFailed(this ILogger logger, Exception exception);
 }

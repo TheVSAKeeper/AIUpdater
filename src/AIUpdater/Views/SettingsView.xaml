@@ -33,6 +33,33 @@
                         <settings:TranslationSettingsCard DataContext="{Binding Agent}" />
                     </StackPanel>
                 </Border>
+                <Border Style="{DynamicResource Card}" Visibility="{Binding Sections[about].IsSelected, Converter={StaticResource BoolVisibility}}">
+                    <StackPanel DataContext="{Binding ApplicationUpdate}">
+                        <DockPanel>
+                            <Image Width="48" Height="48" VerticalAlignment="Center" Margin="0,0,14,0"
+                                   Source="/AIUpdater;component/Assets/AIUpdater.png" />
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="AI Updater" Style="{DynamicResource Form.SectionTitle}" />
+                                <TextBlock Text="{Binding CurrentVersion, StringFormat=Установлена версия {0}}"
+                                           Foreground="{DynamicResource Fg.Secondary}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                        <Separator Margin="0,18" />
+                        <TextBlock Text="Обновление приложения" Style="{DynamicResource Form.SectionTitle}" />
+                        <TextBlock Text="Проверка обращается к GitHub только по вашему запросу. Новую версию можно скачать и установить вручную."
+                                   Foreground="{DynamicResource Fg.Secondary}" TextWrapping="Wrap" Margin="0,6,0,14" />
+                        <WrapPanel>
+                            <Button x:Name="CheckRelease" Content="Проверить обновления" Command="{Binding CheckCommand}"
+                                    Style="{DynamicResource Button.Primary}" Margin="0,0,10,8" />
+                            <Button Content="Отменить" Command="{Binding CheckCancelCommand}" Margin="0,0,0,8"
+                                    Visibility="{Binding CheckCommand.IsRunning, Converter={StaticResource BoolVisibility}}" />
+                            <Button x:Name="OpenRelease" Content="Открыть выпуск на GitHub" Command="{Binding OpenReleaseCommand}"
+                                    Visibility="{Binding HasRelease, Converter={StaticResource BoolVisibility}}" Margin="0,0,0,8" />
+                        </WrapPanel>
+                        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                   keepshell:SeverityBrushBehavior.Foreground="{Binding Severity}" />
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
     </Grid>

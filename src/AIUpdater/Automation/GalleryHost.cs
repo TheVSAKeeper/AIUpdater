@@ -22,7 +22,7 @@ internal sealed class GalleryHost(
     ILogger<DotNetPackageService> dotNetLogger,
     AppPaths paths) : IGalleryHost
 {
-    private static readonly string[] PageKeys = [SectionKey.Updates, SectionKey.DotNet, SectionKey.Changelog, SectionKey.Logs, SectionKey.AppLogs, SectionKey.Diagnostics, SectionKey.Settings, "appearance", "confirmation"];
+    private static readonly string[] PageKeys = [SectionKey.Updates, SectionKey.DotNet, SectionKey.Changelog, SectionKey.Logs, SectionKey.AppLogs, SectionKey.Diagnostics, SectionKey.Settings, SettingsViewModel.AppearanceKey, SettingsViewModel.AboutKey, "confirmation"];
     private readonly ShellViewModel _shell = window.ViewModel;
     public string AppName => "AI Updater";
     public string AppVersion => _shell.AppVersion;
@@ -124,10 +124,10 @@ internal sealed class GalleryHost(
             dialog = new("Удаление компонента", "Удалить Claude Code с этого компьютера?", true, "Удалить");
             _ = _shell.Modal.ShowAsync(dialog);
         }
-        else if (item.Name == "appearance")
+        else if (item.Name is SettingsViewModel.AppearanceKey or SettingsViewModel.AboutKey)
         {
             _shell.Navigate(SectionKey.Settings);
-            _shell.SettingsPage.Sections.Restore("appearance");
+            _shell.SettingsPage.Sections.Restore(item.Name);
         }
         else if (item.Name == SectionKey.Settings) _shell.ShowSettings();
         else _shell.Navigate(item.Name);

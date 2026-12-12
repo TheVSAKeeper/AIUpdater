@@ -677,11 +677,16 @@ internal static partial class Program
         using var bindingErrors = KeepShell.Bootstrap.BindingErrorSink.Attach();
         using var logging = KeepShell.Bootstrap.KeepShellLogging.Bootstrap(new() { LogsDirectory = Path.Combine(output, "diagnostics"), WriteToDebug = false });
         var stubFetcher = CreateDotNetStubFetcher();
+        var releases = new ReleaseResponses();
+        var links = new ReleaseLinks();
         var appPaths = new AIUpdater.Bootstrap.AppPaths(Path.Combine(output, "app-data-" + Guid.NewGuid().ToString("N")), AppContext.BaseDirectory);
         using var provider = App.ConfigureServices(settings, logging, appPaths,
             services =>
             {
                 services.AddSingleton<IChangelogContentFetcher>(stubFetcher);
+                services.AddHttpClient(KeepShell.Updates.GitHubReleaseSource.HttpClientName)
+                    .ConfigurePrimaryHttpMessageHandler(() => releases);
+                services.AddSingleton<KeepShell.Services.Platform.IShellLauncher>(links);
                 services.AddSingleton<IDotNetPackageService>(sp => new DotNetPackageService(
                     stubFetcher,
                     appPaths,
@@ -947,6 +952,7 @@ internal static partial class Program
         Directory.CreateDirectory(darkOutput);
         CheckStyles(darkOutput);
         CheckAppearance(visualHost, window, shell, settings);
+        CheckApplicationRelease(visualHost, window, shell, releases, links);
         Console.WriteLine("PASS: application control templates, checkbox states and accessible toggle, text menu, changelog layout, themed confirmation with safe default");
         CheckIcon(darkOutput);
         Console.WriteLine("PASS: packaged ICO sizes, transparency and nonempty frames");

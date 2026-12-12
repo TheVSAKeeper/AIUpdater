@@ -4,10 +4,10 @@ using AIUpdater.Views;
 using KeepShell.Bootstrap;
 using KeepShell.Diagnostics;
 using KeepShell.Services;
+using KeepShell.Updates;
 using KeepShell.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using System.Reflection;
 
 namespace AIUpdater.Services;
 
@@ -22,7 +22,7 @@ public static class ServiceCollectionExtensions
         services.AddKeepShellToasts();
         services.AddSingleton(new ErrorReportOptions
         {
-            IssueRepo = static () => "TheVSAKeeper/AIUpdater",
+            IssueRepo = static () => ApplicationRelease.Repository,
             LogFileGlobs = ["app-*.log", "log-*.log"],
             SessionStartMarker = "Оболочка AI Updater запущена",
         });
@@ -30,7 +30,7 @@ public static class ServiceCollectionExtensions
         services.AddKeepShellDiagnostics(new DiagnosticsOptions
         {
             AppName = "AIUpdater",
-            AppVersion = typeof(App).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "неизвестна",
+            AppVersion = ApplicationRelease.VersionText,
             DataDirectory = paths.DataDirectory,
         });
         foreach (var parser in ChangelogService.CreateDefaultParsers())
@@ -65,6 +65,15 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ChangelogViewModel>();
         services.AddSingleton<ShellPreferences>();
         services.AddSingleton<ThemeSelectionViewModel>();
+        services.AddHttpClient(GitHubReleaseSource.HttpClientName, client =>
+        {
+            client.BaseAddress = new Uri("https://api.github.com/");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("AIUpdater");
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        });
+        services.AddSingleton<IUpdateRepositoryProvider>(new StaticUpdateRepositoryProvider(ApplicationRelease.Repository));
+        services.AddSingleton<IReleaseSource, GitHubReleaseSource>();
+        services.AddSingleton<ApplicationUpdateViewModel>();
         services.AddSingleton<SettingsViewModel>();
         services.AddSingleton<ShellViewModel>();
         services.AddSingleton<MainWindow>();
