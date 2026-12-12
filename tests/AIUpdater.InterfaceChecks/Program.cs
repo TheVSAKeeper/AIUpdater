@@ -794,9 +794,18 @@ internal static partial class Program
         Check(run.SawError, "Cross-vendor result was accepted");
         viewModel.HandleOutputLine("[12:34:56] UI_RESULT {bad json}", false, run);
         Check(stage.InstalledVersion == "2.2.1", "Malformed JSON destroyed the last valid result");
+        var pwsh = viewModel.Stages.Single(item => item.Id == "PowerShell 7");
+        var powershellRun = viewModel.CreateVendorRun(pwsh.Vendor, pwsh);
+        viewModel.HandleOutputLine("""[12:34:56] UI_RESULT {"Stage":"PowerShell 7","Result":"UNKNOWN","Installed":"7.6.11","ReadOnly":true}""", false, powershellRun);
+        Check(pwsh.IsInstalled && !pwsh.CanUpdate && !pwsh.CanInstallOrUninstall && pwsh.IsEnabledForActions, "Unmatched PowerShell permits changes");
         viewModel.SaveResults();
+        pwsh.InvalidateResult();
         stage.InvalidateResult();
         viewModel.LoadResults();
+        Check(pwsh.IsInstalled && !pwsh.CanUpdate && !pwsh.CanInstallOrUninstall, "Read-only state lost after restoring results");
+        pwsh.SetCheckResult("AVAILABLE", "7.6.11", "7.6.12");
+        Check(pwsh.CanUpdate && pwsh.CanInstallOrUninstall && pwsh.IsSelectedForUpdate, "Verified result did not release action guard");
+        pwsh.InvalidateResult();
         Check(stage.Status == "Актуально" && stage.CheckedAt is not null && stage.InstalledVersion == "2.2.1", "Snapshot round trip failed");
         Check(viewModel.Stages[3].CheckResult == "DIRECT" && viewModel.Stages[3].Info == "Плагинов: 2", "Direct-update details were not persisted");
         Check(!viewModel.Stages[3].IsSelectedForUpdate, "Restored direct update was automatically selected");

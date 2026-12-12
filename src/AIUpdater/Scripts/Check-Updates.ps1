@@ -1,6 +1,6 @@
 ﻿function Write-CheckResult
 {
-    param([string]$Stage, [string]$Result, [string]$Detail, $Installed = $null, $Available = $null, [string]$Info = $null)
+    param([string]$Stage, [string]$Result, [string]$Detail, $Installed = $null, $Available = $null, [string]$Info = $null, [switch]$ReadOnly)
     Write-Log $Detail
     Write-Log "=== CHECK ${Result}: $Stage ==="
     $payload = [ordered]@{
@@ -9,6 +9,7 @@
         Installed = if ($null -eq $Installed) { $null } else { "$Installed" }
         Available = if ($null -eq $Available) { $null } else { "$Available" }
         Info = $Info
+        ReadOnly = [bool]$ReadOnly
     } | ConvertTo-Json -Compress
     Write-Log "UI_RESULT $payload"
 }
@@ -32,13 +33,22 @@ function Compare-CheckVersions
 
 function Test-WingetUpdate
 {
-    param([string]$Stage, [string]$PackageId, [string]$Source)
+    param([string]$Stage, [string]$PackageId, [string]$Source, $LocalVersion = $null)
     if (-not (Test-Tool 'winget'))
     {
-        Write-CheckResult $Stage 'ERROR' 'winget is unavailable; versions could not be compared' -Info 'winget недоступен'
+        Write-CheckResult $Stage 'ERROR' 'winget is unavailable; versions could not be compared' $LocalVersion -Info 'WinGet недоступен' -ReadOnly
         return
     }
     $state = Get-WingetPackageState -PackageId $PackageId -Source $Source
+    if ($Stage -eq 'PowerShell 7')
+    {
+        $issue = Get-PowerShellPackageIssue $state $LocalVersion
+        if ($issue)
+        {
+            Write-CheckResult $Stage 'UNKNOWN' $issue $LocalVersion -Info $issue -ReadOnly
+            return
+        }
+    }
     switch ($state.Status)
     {
         'NOT_INSTALLED' {
@@ -74,10 +84,11 @@ function Test-WingetUpdate
                 }
             }
             if ($null -eq $available) { $available = $state.Installed }
-            Compare-CheckVersions $Stage $state.Installed $available -Info $info
+            $installed = if ($Stage -eq 'PowerShell 7' -and $LocalVersion) { $LocalVersion } else { $state.Installed }
+            Compare-CheckVersions $Stage $installed $available -Info $info
         }
         default {
-            Write-CheckResult $Stage 'ERROR' "Could not parse winget version information: $( $state.Text )" -Info 'Не удалось прочитать версии из ответа winget'
+            Write-CheckResult $Stage 'ERROR' "Could not parse winget version information: $( $state.Text )" $LocalVersion -Info 'Не удалось прочитать версии из ответа WinGet' -ReadOnly
         }
     }
 }
@@ -275,7 +286,7 @@ function Invoke-CheckStage
         $installed = $null
         try
         {
-            if ($definition.Tool) { $installed = Get-ToolVersion $definition.Tool }
+            if ($Stage -eq 'PowerShell 7') { $installed = Get-PowerShellVersion }
             $owner = Get-DevelopmentToolOwner $Stage
             if ($owner -eq 'missing')
             {
@@ -315,11 +326,11 @@ function Invoke-CheckStage
                 return
             }
             $package = Get-DevelopmentPackage $Stage
-            Test-WingetUpdate $Stage $package[0] $package[1]
+            Test-WingetUpdate $Stage $package[0] $package[1] $installed
         }
         catch
         {
-            Write-CheckResult $Stage 'ERROR' $_.Exception.Message $installed -Info $_.Exception.Message
+            Write-CheckResult $Stage 'ERROR' $_.Exception.Message $installed -Info $_.Exception.Message -ReadOnly:($Stage -in @('PowerShell 7','Node.js LTS'))
         }
         return
     }

@@ -39,7 +39,7 @@ public sealed class FileStageResultStore(string? resultsPath = null, ILogger<Fil
 
                 if (stageList.FirstOrDefault(stage => stage.Id == result.Stage) is { } target)
                 {
-                    target.SetCheckResult(result.Result, result.Installed, result.Available, result.CheckedAt, result.Info);
+                    target.SetCheckResult(result.Result, result.Installed, result.Available, result.CheckedAt, result.Info, result.ReadOnly);
                     restored++;
                 }
             }
@@ -74,7 +74,8 @@ public sealed class FileStageResultStore(string? resultsPath = null, ILogger<Fil
                     stage.InstalledVersion,
                     stage.AvailableVersion,
                     stage.CheckedAt,
-                    stage.Info))
+                    stage.Info,
+                    stage.IsReadOnly))
                 .ToArray();
 
             var json = JsonSerializer.Serialize(results);
@@ -104,5 +105,6 @@ public sealed class FileStageResultStore(string? resultsPath = null, ILogger<Fil
         string? Installed,
         string? Available,
         DateTimeOffset? CheckedAt = null,
-        string? Info = null);
+        string? Info = null,
+        bool ReadOnly = false);
 }

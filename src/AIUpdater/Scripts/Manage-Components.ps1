@@ -426,14 +426,54 @@ function Get-WingetPackageState
     return [pscustomobject]@{ Status = 'UNPARSED'; Installed = $null; Available = $null; ExitCode = 0; Text = $result.Text }
 }
 
+function Get-PowerShellPackageIssue
+{
+    param($State, $LocalVersion)
+    if (-not $LocalVersion) { return }
+    if ($State.Status -eq 'NOT_INSTALLED')
+    {
+        return 'PowerShell установлен, но WinGet не нашёл эту установку. Проверьте способ установки перед обновлением.'
+    }
+    if ($State.Status -eq 'INSTALLED' -and (Compare-PackageVersions $LocalVersion "$($State.Installed)") -ne 0)
+    {
+        return "Запускается PowerShell $LocalVersion, а WinGet видит версию $($State.Installed). Проверьте пути установки."
+    }
+}
+
+function Get-PowerShellVersion
+{
+    if (-not (Test-Tool 'pwsh')) { return }
+    $version = Get-ToolVersion 'pwsh'
+    if (-not $version) { throw 'Не удалось определить версию установленного PowerShell.' }
+    return $version
+}
+
+function Get-PowerShellActionState
+{
+    param([string]$Action)
+    $localVersion = Get-PowerShellVersion
+    if ($localVersion -and $Action -eq 'Install') { throw "PowerShell $localVersion уже установлен." }
+    $package = Get-DevelopmentPackage 'PowerShell 7'
+    $state = Get-WingetPackageState $package[0] $package[1]
+    if ($state.Status -notin @('INSTALLED','NOT_INSTALLED')) { throw 'Не удалось проверить источник установки PowerShell в WinGet.' }
+    $issue = Get-PowerShellPackageIssue $state $localVersion
+    if ($issue) { throw $issue }
+    if ($Action -eq 'Install' -and $state.Status -eq 'INSTALLED') { throw 'WinGet уже обнаружил установленный PowerShell.' }
+    return $state
+}
+
 function Invoke-WingetUpgrade
 {
     param([string]$Stage, [string]$PackageId, [string]$Source)
     if (-not (Test-Tool 'winget')) { throw 'winget is required' }
-    $state = Invoke-CommandCapture 'winget' @(
-        'list', '--id', $PackageId, '-e', '--source', $Source,
-        '--accept-source-agreements', '--disable-interactivity'
-    ) -NoLogCommand
+    if ($Stage -eq 'PowerShell 7') { $state = Get-PowerShellActionState 'Update' }
+    else
+    {
+        $state = Invoke-CommandCapture 'winget' @(
+            'list', '--id', $PackageId, '-e', '--source', $Source,
+            '--accept-source-agreements', '--disable-interactivity'
+        ) -NoLogCommand
+    }
     if ($state.ExitCode -eq -1978335212)
     {
         Write-Log "$Stage is not installed; update skipped"
@@ -1310,6 +1350,7 @@ function Invoke-ComponentAction
             throw 'winget is required'
         }
         $package = if ($Stage -eq 'Node.js LTS') { Get-DevelopmentPackage $Stage } else { @($definition.PackageId, $definition.Source) }
+        if ($Stage -eq 'PowerShell 7') { $null = Get-PowerShellActionState $Action }
         if ($Action -eq 'Install')
         {
             Invoke-LoggedCommand 'winget' @('install', '--id', $package[0], '--exact', '--source', $package[1], '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity')

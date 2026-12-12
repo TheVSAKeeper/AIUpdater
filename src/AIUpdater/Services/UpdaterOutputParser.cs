@@ -176,7 +176,7 @@ public sealed class UpdaterOutputParser(ILogger<UpdaterOutputParser>? logger = n
                     throw new JsonException("Неизвестный компонент или результат");
                 }
 
-                stage.SetCheckResult(result.Result, result.Installed, result.Available, info: result.Info);
+                stage.SetCheckResult(result.Result, result.Installed, result.Available, info: result.Info, readOnly: result.ReadOnly);
                 run.ResultStages.Add(stage.Id);
                 _logger.StageCheckResultParsed(run.Vendor, stage.Id, result.Result, result.Installed, result.Available);
             }
@@ -271,5 +271,6 @@ public sealed class UpdaterOutputParser(ILogger<UpdaterOutputParser>? logger = n
         string Result,
         string? Installed,
         string? Available,
-        string? Info = null);
+        string? Info = null,
+        bool ReadOnly = false);
 }

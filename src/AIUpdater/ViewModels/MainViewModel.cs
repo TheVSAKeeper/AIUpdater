@@ -385,16 +385,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
         bool checkOnly = true,
         UpdateStage[]? selected = null)
     {
-        if (IsRunning || requestedStage is { IsDisabled: true })
+        var checking = action == "Update" && checkOnly;
+        if (IsRunning || requestedStage is { IsDisabled: true } || (!checking && requestedStage is { IsReadOnly: true }))
         {
             return;
         }
 
         var targetStages = selected is not null
-            ? selected.Where(stage => !stage.IsDisabled).ToArray()
+            ? selected.Where(stage => !stage.IsDisabled && (checking || !stage.IsReadOnly)).ToArray()
             : requestedStage is not null
                 ? [requestedStage]
-                : GetCheckAllStages();
+                : GetCheckAllStages().Where(stage => checking || !stage.IsReadOnly).ToArray();
         if (targetStages.Length == 0)
         {
             OverallStatusText = "Нет активных компонентов для проверки";
@@ -409,7 +410,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
         }
 
         _action = action;
-        _checkOnly = action == "Update" && checkOnly;
+        _checkOnly = checking;
         _runStages = targetStages;
         _stopRequested = false;
         var sawError = false;
@@ -551,7 +552,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IPageHeader, 
 
     private async Task ExecuteComponentActionAsync(UpdateStage? stage, string action)
     {
-        if (IsRunning || stage is null || stage.IsDisabled || !stage.CanManageInstallation)
+        if (IsRunning || stage is null || !stage.CanInstallOrUninstall)
         {
             return;
         }

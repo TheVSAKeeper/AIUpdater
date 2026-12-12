@@ -111,6 +111,7 @@ public sealed class UpdateStage : ObservableObject
     public required string Vendor { get; init; }
     public bool CanManageInstallation { get; init; } = true;
     public bool IsDisabled { get; private set; }
+    public bool IsReadOnly { get; private set; }
     public PackageStatus PackageStatus { get; private set; }
     public OperationState OperationState { get; private set; }
     public string? InstalledVersion { get; private set; }
@@ -122,9 +123,9 @@ public sealed class UpdateStage : ObservableObject
                                && (!string.IsNullOrWhiteSpace(InstalledVersion)
                                    || PackageStatus is PackageStatus.UpToDate or PackageStatus.UpdateAvailable or PackageStatus.DirectUpdate);
     public bool IsEnabledForActions => !IsDisabled;
-    public bool CanInstallOrUninstall => !IsDisabled && CanManageInstallation;
-    public bool CanSelectForUpdate => !IsDisabled && (HasUpdate || PackageStatus == PackageStatus.DirectUpdate);
-    public bool CanUpdate => !IsDisabled && PackageStatus is PackageStatus.UpToDate or PackageStatus.UpdateAvailable or PackageStatus.Unknown or PackageStatus.DirectUpdate or PackageStatus.CheckFailed;
+    public bool CanInstallOrUninstall => !IsDisabled && !IsReadOnly && CanManageInstallation;
+    public bool CanSelectForUpdate => !IsDisabled && !IsReadOnly && (HasUpdate || PackageStatus == PackageStatus.DirectUpdate);
+    public bool CanUpdate => !IsDisabled && !IsReadOnly && PackageStatus is PackageStatus.UpToDate or PackageStatus.UpdateAvailable or PackageStatus.Unknown or PackageStatus.DirectUpdate or PackageStatus.CheckFailed;
     public bool IsActiveOperation => OperationState is OperationState.Queued or OperationState.Checking or OperationState.Installing or OperationState.Updating or OperationState.Uninstalling;
 
     public string? CheckResult => PackageStatus switch
@@ -141,7 +142,7 @@ public sealed class UpdateStage : ObservableObject
     public bool IsSelectedForUpdate
     {
         get;
-        set => SetProperty(ref field, !IsDisabled && value);
+        set => SetProperty(ref field, !IsDisabled && !IsReadOnly && value);
     }
 
     public string VersionDisplayText => InstalledVersion is null
@@ -296,13 +297,15 @@ public sealed class UpdateStage : ObservableObject
         string? installedVersion = null,
         string? availableVersion = null,
         DateTimeOffset? checkedAt = null,
-        string? info = null)
+        string? info = null,
+        bool readOnly = false)
     {
         PackageStatus = TryParseCheckResult(result, out var parsed) ? parsed : PackageStatus.Unknown;
         InstalledVersion = installedVersion;
         AvailableVersion = availableVersion;
         CheckedAt = checkedAt ?? DateTimeOffset.Now;
         Info = info;
+        IsReadOnly = readOnly;
         IsSelectedForUpdate = !IsDisabled && HasUpdate;
         Refresh();
     }
@@ -314,6 +317,7 @@ public sealed class UpdateStage : ObservableObject
         AvailableVersion = null;
         CheckedAt = null;
         Info = null;
+        IsReadOnly = false;
         IsSelectedForUpdate = false;
         Refresh();
     }

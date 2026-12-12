@@ -5,11 +5,12 @@ $scriptsDirectory = Join-Path $PSScriptRoot '..\..\src\AIUpdater\Scripts'
 $ownerDefinition = (Get-Item Function:\Get-DevelopmentToolOwner).ScriptBlock
 function Get-DevelopmentToolOwner { param($Stage) return 'winget' }
 function Get-DevelopmentSdkVersions { return @('10.0.303') }
-function Get-ToolVersion { param($Tool) return '22.15.0' }
+$script:pwshVersion = $null
+function Get-ToolVersion { param($Tool) if ($Tool -eq 'pwsh') { return $script:pwshVersion }; return '22.15.0' }
 $script:messages = [System.Collections.Generic.List[string]]::new()
 $script:commands = [System.Collections.Generic.List[object]]::new()
 function Write-Log { param($Message) $script:messages.Add($Message) }
-function Test-Tool { param($Name) return $script:hasWinget }
+function Test-Tool { param($Name) if ($Name -eq 'pwsh') { return $null -ne $script:pwshVersion }; return $script:hasWinget }
 function Invoke-CommandCapture
 {
     param($FilePath, $Arguments, [switch]$NoLogCommand)
@@ -60,6 +61,7 @@ foreach ($entry in (Get-DevelopmentPackages).GetEnumerator())
         if ($result.Result -eq 'ERROR' -and -not $result.Info) { throw 'Error has no explanation' }
     }
     $script:listCode = 0
+    $script:response = "Application $id 1.0.0 2.0.0 $source"
     foreach ($code in @(0, -1978335189, 123))
     {
         $script:commands.Clear()
@@ -117,6 +119,45 @@ $script:commands.Clear()
 Invoke-CheckStage 'Windows Terminal'
 if ((Read-Result).Result -ne 'ERROR' -or $script:commands.Count) { throw 'Missing winget was not reported as an error' }
 Write-Host 'PASS: development tool checks and upgrades, exact IDs and sources, failures and absence'
+
+$script:pwshVersion = '7.6.11'
+foreach ($case in @(
+    @{ Winget = $true; Code = -1978335212; Text = ''; Expected = 'UNKNOWN' },
+    @{ Winget = $true; Code = 0; Text = 'PowerShell Microsoft.PowerShell 7.5.5.0'; Expected = 'UNKNOWN' },
+    @{ Winget = $true; Code = 0; Text = 'PowerShell Microsoft.PowerShell 7.6.11.0 7.6.12.0'; Expected = 'AVAILABLE' },
+    @{ Winget = $true; Code = 123; Text = 'source failed'; Expected = 'ERROR' },
+    @{ Winget = $true; Code = 0; Text = 'unparsed'; Expected = 'ERROR' },
+    @{ Winget = $false; Code = 0; Text = ''; Expected = 'ERROR' }
+))
+{
+    $script:hasWinget = $case.Winget
+    $script:listCode = $case.Code
+    $script:response = $case.Text
+    $script:messages.Clear()
+    $script:commands.Clear()
+    Invoke-CheckStage 'PowerShell 7'
+    $result = Read-Result
+    if ($result.Result -ne $case.Expected -or $result.Installed -ne '7.6.11') { throw "Local PowerShell lost: $($result | ConvertTo-Json -Compress)" }
+    if ($case.Expected -eq 'AVAILABLE')
+    {
+        if ($result.ReadOnly -or $result.Available -ne '7.6.12.0') { throw 'Matching PowerShell versions were not recognized' }
+        continue
+    }
+    if (-not $result.Info -or -not $result.ReadOnly -or $result.Available) { throw 'Unverified PowerShell package allowed changes' }
+    foreach ($action in 'Install','Update','Uninstall')
+    {
+        $blocked = $false
+        try
+        {
+            if ($action -eq 'Update') { Update-DevelopmentTool 'PowerShell 7' }
+            else { Invoke-ComponentAction 'PowerShell 7' $action }
+        }
+        catch { $blocked = $true }
+        if (-not $blocked -or @($script:commands | Where-Object { $_[0] -ne 'list' }).Count) { throw "Conflicting PowerShell ownership allowed $action" }
+    }
+}
+$script:pwshVersion = $null
+Write-Host 'PASS: local PowerShell is preserved across missing, mismatched and unavailable WinGet data'
 
 $script:hasWinget = $true
 $script:upgradeCode = 0
