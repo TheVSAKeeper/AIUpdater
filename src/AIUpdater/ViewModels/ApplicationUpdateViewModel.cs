@@ -19,6 +19,9 @@ public sealed partial class ApplicationUpdateViewModel(
     private string _status = "";
 
     [ObservableProperty]
+    private string _changes = "";
+
+    [ObservableProperty]
     private StatusSeverity _severity;
 
     public string? AvailableTag
@@ -38,6 +41,7 @@ public sealed partial class ApplicationUpdateViewModel(
     private async Task CheckAsync(CancellationToken cancellationToken)
     {
         AvailableTag = null;
+        Changes = "";
         Severity = StatusSeverity.None;
         Status = "Проверяем выпуски на GitHub…";
         try
@@ -68,6 +72,33 @@ public sealed partial class ApplicationUpdateViewModel(
                 return;
             }
 
+            IReadOnlyList<ReleaseInfo> history;
+            try
+            {
+                history = await source.GetReleaseHistoryAsync(current, cancellationToken);
+            }
+            catch (Exception error) when (error is not OperationCanceledException && !cancellationToken.IsCancellationRequested)
+            {
+                logger.ApplicationReleaseCheckFailed(error);
+                history = [];
+                Changes = "Не удалось загрузить историю. Попробуйте проверить обновления ещё раз.";
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            var notes = new List<string>();
+            foreach (var item in history.Prepend(release).DistinctBy(item => item.TagName))
+            {
+                if (item.Draft || item.Prerelease || !item.TagName.StartsWith('v') ||
+                    !ApplicationRelease.TryParseNumber(item.TagName[1..], out var version) ||
+                    version <= current || version > latest) continue;
+
+                var groups = ReleaseChangelog.ExtractChangeGroups(item.Body);
+                var lines = groups.SelectMany(group =>
+                    (group.HasTitle ? new[] { group.Title! } : Array.Empty<string>())
+                    .Concat(group.Items.SelectMany(change => change.Details.Prepend($"• {change.Summary}"))));
+                if (groups.Count > 0) notes.Add(item.TagName + Environment.NewLine + string.Join(Environment.NewLine, lines));
+            }
+            if (Changes.Length > 0) notes.Add(Changes);
+            Changes = string.Join(Environment.NewLine + Environment.NewLine, notes);
             AvailableTag = release.TagName;
             Severity = StatusSeverity.Success;
             Status = $"Доступна версия {AvailableTag}. Выберите нужный архив на странице выпуска.";

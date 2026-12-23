@@ -1020,7 +1020,7 @@ internal static partial class Program
         Directory.CreateDirectory(darkOutput);
         CheckStyles(darkOutput);
         CheckAppearance(visualHost, window, shell, settings);
-        CheckApplicationRelease(visualHost, window, shell, releases, links);
+        CheckApplicationRelease(visualHost, window, shell, releases, links, output);
         Console.WriteLine("PASS: application control templates, checkbox states and accessible toggle, text menu, changelog layout, themed confirmation with safe default");
         CheckIcon(darkOutput);
         Console.WriteLine("PASS: packaged ICO sizes, transparency and nonempty frames");
