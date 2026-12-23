@@ -19,6 +19,8 @@ namespace AIUpdater.InterfaceChecks;
 
 internal static partial class Program
 {
+    private static bool RussianInterface => KeepShell.Localization.UiLanguage.Culture.TwoLetterISOLanguageName == "ru";
+
     private static void Check(bool condition, string message)
     {
         if (!condition)
@@ -562,7 +564,7 @@ internal static partial class Program
         Check(agents.Items.Count == 4 && viewModel.Backends.Any(agent => agent.Name == "Claude Code"), "Agent names are missing");
         Check(agents.SelectionBoxItem.ToString() == "Antigravity", "Agent selector shows a technical record instead of its name");
         Check(editor.Text == "gemini-3.8-flash-low", "Saved model is not visible in the input");
-        Check(effort.Text == "Низкий", "Effort is not shown with a readable title");
+        Check(effort.Text == (RussianInterface ? "Низкий" : "Low"), "Effort is not shown with a readable title");
         var fakeAgy = Path.Combine(output, "model-catalog", "agy.cmd");
         Directory.CreateDirectory(Path.GetDirectoryName(fakeAgy)!);
         File.WriteAllText(fakeAgy, "@echo off\r\nif \"%~1\"==\"--version\" (echo agy 1.5.5& exit /b 0)\r\nif \"%~1\"==\"models\" (\r\necho Fetching available models...\r\necho gemini-4-carbon-high\tGemini 4 Carbon (High)\r\necho claude-opus-5-5-low\tClaude Opus 5.5 (Low)\r\nexit /b 0\r\n)\r\nexit /b 9\r\n");
@@ -700,6 +702,8 @@ internal static partial class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        if (args.Length > 1)
+            KeepShell.Localization.UiLanguage.Initialize(System.Globalization.CultureInfo.GetCultureInfo(args[1]));
         var output = Path.GetFullPath(args[0]);
         Directory.CreateDirectory(output);
         Task.Run(() => CheckDesktopDiscovery(output)).GetAwaiter().GetResult();

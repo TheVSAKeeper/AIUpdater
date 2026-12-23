@@ -280,7 +280,8 @@ internal static partial class Program
             host.Settle();
             var appLogs = Descendants<KeepShell.Views.LogsView>(window).Single();
             Check(appLogs.IsVisible && ReferenceEquals(appLogs.DataContext, shell.AppLogs), "Generated framework logs view did not open");
-            Check(shell.EffectivePageHeader?.PageTitle == "Логи", "Framework logs page header was not exposed through ShellViewModel");
+            Check(ReferenceEquals(shell.EffectivePageHeader, shell.AppLogs) && shell.AppLogs.PageTitle == (RussianInterface ? "Логи" : "Logs"),
+                "Framework logs page header was not exposed through ShellViewModel");
             Check(shell.AppLogs.Items.Any(item => item.SourceContext == typeof(App).FullName && item.Message.Contains("Оболочка AI Updater запущена")),
                 "Startup [LoggerMessage] event did not reach WpfLogSink");
             Check(shell.AppLogs.Items.Any(item => item.SourceContext == typeof(DotNetPackageService).FullName && item.Message.Contains("Каталог .NET собран")),
@@ -295,8 +296,10 @@ internal static partial class Program
             host.Settle();
             var diagnostics = Descendants<KeepShell.Views.DiagnosticsView>(window).Single();
             Check(diagnostics.IsVisible && ReferenceEquals(diagnostics.DataContext, shell.Diagnostics), "Generated framework diagnostics view did not open");
-            Check(shell.EffectivePageHeader?.PageTitle == "Диагностика", "Framework diagnostics page header was not exposed through ShellViewModel");
-            Check(!shell.Diagnostics.StartupText.Contains("не измерялся", StringComparison.OrdinalIgnoreCase), "Diagnostics page did not display reported startup duration");
+            Check(ReferenceEquals(shell.EffectivePageHeader, shell.Diagnostics) && shell.Diagnostics.PageTitle == (RussianInterface ? "Диагностика" : "Diagnostics"),
+                "Framework diagnostics page header was not exposed through ShellViewModel");
+            Check(shell.Diagnostics.StartupText.Contains(0.35.ToString("N2", System.Globalization.CultureInfo.CurrentCulture), StringComparison.Ordinal),
+                "Diagnostics page did not display reported startup duration");
             Check(Descendants<ScrollViewer>(diagnostics).All(viewer => viewer.ScrollableWidth <= 1), "Diagnostics page overflows horizontally");
             Render((FrameworkElement)window.Content, Path.Combine(output, $"shell-diagnostics-{width}.png"), width, height);
 

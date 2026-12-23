@@ -14,5 +14,9 @@ foreach ($scriptName in @('Verify-Updater.ps1', 'Verify-PackageChecks.ps1', 'Ver
 }
 & pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $projectRoot 'tests\Scripts\Verify-Release.ps1')
 if ($LASTEXITCODE -ne 0) { throw 'Не пройдена проверка релизной системы' }
-& dotnet run --no-build --project (Join-Path $projectRoot 'tests\AIUpdater.InterfaceChecks') -c $Configuration -- (Join-Path $projectRoot 'artifacts\interface-check')
-if ($LASTEXITCODE -ne 0) { throw 'Не пройдена проверка интерфейса' }
+foreach ($culture in 'ru-RU', 'en-US')
+{
+    $output = Join-Path $projectRoot "artifacts\interface-check\$culture"
+    & dotnet run --no-build --project (Join-Path $projectRoot 'tests\AIUpdater.InterfaceChecks') -c $Configuration -- $output $culture
+    if ($LASTEXITCODE -ne 0) { throw "Не пройдена проверка интерфейса ($culture)" }
+}
