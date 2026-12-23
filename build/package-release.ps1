@@ -1,6 +1,6 @@
 ﻿#requires -Version 7.0
 [CmdletBinding()]
-param([string]$Output)
+param([string]$Output, [switch]$Online)
 
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
@@ -61,6 +61,6 @@ $sums = foreach ($file in Get-ChildItem -LiteralPath $dist -Filter '*.zip' | Sor
     "$hash  $($file.Name)"
 }
 [IO.File]::WriteAllLines((Join-Path $dist 'SHA256SUMS.txt'), $sums, [Text.UTF8Encoding]::new($false))
-$notes = & (Join-Path $PSScriptRoot 'render-release-notes.ps1') -Version $release.Version
+$notes = & (Join-Path $PSScriptRoot 'render-release-notes.ps1') -Version $release.Version -Dist $dist -Online:$Online
 [IO.File]::WriteAllText((Join-Path $outputPath 'release-notes.md'), $notes + "`n", [Text.UTF8Encoding]::new($false))
 Write-Output "Архивы $($release.Tag): $dist"

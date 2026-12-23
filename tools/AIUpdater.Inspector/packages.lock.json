@@ -61,15 +61,15 @@
       },
       "KeepShell.Localization": {
         "type": "Transitive",
-        "resolved": "0.1.581",
-        "contentHash": "07hQTKvVeMA+LDhIAULROcGky1uhfFkUYkA2x2Gzao8tm3zp06NpxKcT2gy/w5fE6yAWjTK/6eqtAX8sLHnc6A=="
+        "resolved": "0.1.637",
+        "contentHash": "wkh/PFxnFEMVopEZ+Kjr7bSojyQj+mWmKzLzgo5giH4lpMomfqWRNLlt0eXIicA83P89Br74ivb59BdspyXpsQ=="
       },
       "KeepShell.Updates": {
         "type": "Transitive",
-        "resolved": "0.1.581",
-        "contentHash": "CfnRIlZOnAxqFchiSnI3zeTL4T+rzccQdOcyyQT6xrNoXO5Hw7rpyxq5orq6vKqjn1WYizJAa+WwImCSyXLVkA==",
+        "resolved": "0.1.637",
+        "contentHash": "DmgbYwOfAWK0k0pfwWn5XHnw0jTgnY/C+Efk2snrYefVZ8cur2uUoOGpcrbHOOVvBNWmoDaPd1m0iqrrdi1yKg==",
         "dependencies": {
-          "KeepShell.Localization": "0.1.581",
+          "KeepShell.Localization": "0.1.637",
           "Microsoft.Extensions.Http": "10.0.15",
           "Microsoft.Extensions.Logging.Abstractions": "10.0.15"
         }
@@ -304,7 +304,7 @@
           "KeepShell": "[0.1.581, )",
           "KeepShell.Agents": "[0.1.581, )",
           "KeepShell.Automation": "[0.1.581, )",
-          "KeepShell.Updates": "[0.1.581, )",
+          "KeepShell.Updates": "[0.1.637, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.15, )",
           "Tomlyn": "[2.11.1, )"
         }

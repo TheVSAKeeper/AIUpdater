@@ -17,7 +17,8 @@
     <PackageReference Include="KeepShell" Version="0.1.581" />
     <PackageReference Include="KeepShell.Automation" Version="0.1.581" />
     <PackageReference Include="KeepShell.Agents" Version="0.1.581" />
-    <PackageReference Include="KeepShell.Updates" Version="0.1.581" />
+    <PackageReference Include="KeepShell.Updates" Version="0.1.637" />
+    <PackageReference Include="KeepShell.ReleaseNotes" Version="0.1.637" PrivateAssets="all" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.15" />
     <PackageReference Include="Tomlyn" Version="2.11.1" />

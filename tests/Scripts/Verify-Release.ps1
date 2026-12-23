@@ -16,6 +16,9 @@ $changelogPath = Join-Path $fixture 'CHANGELOG.md'
 $infoScript = Join-Path $fixtureBuild 'release-info.ps1'
 $bumpScript = Join-Path $fixtureBuild 'bump-version.ps1'
 $renderScript = Join-Path $fixtureBuild 'render-release-notes.ps1'
+New-Item -ItemType Directory -Path "$fixture/src/AIUpdater", "$fixture/packages" -Force | Out-Null
+Copy-Item -LiteralPath "$projectRoot/src/AIUpdater/packages.lock.json" -Destination "$fixture/src/AIUpdater"
+Copy-Item -Path "$projectRoot/packages/KeepShell.ReleaseNotes.*.nupkg" -Destination "$fixture/packages"
 
 function Set-Fixture([string]$Version, [string]$Notes)
 {
@@ -68,6 +71,7 @@ Set-Fixture '1' $notes
 & $bumpScript -Version 3 | Out-Null
 if ((& $infoScript).Version -ne '3') { throw 'Явный номер не принят' }
 $rendered = & $renderScript -Version 3
+if ($rendered -notmatch '(?s)Третья версия.*Исправление.*Вторая версия.*Первая версия') { throw 'Потеряны изменения до первой публикации.' }
 foreach ($expected in @('## Скачать', 'AIUpdater-v3-win-x64.zip', 'AIUpdater-v3-win-x64-portable.zip', '## Статистика', '## Изменения', '- Третья версия'))
 {
     if ($rendered -notlike "*$expected*")

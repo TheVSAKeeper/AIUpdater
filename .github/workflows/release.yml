@@ -68,7 +68,9 @@ jobs:
         run: ./build/verify.ps1
       - name: Package release
         shell: pwsh
-        run: ./build/package-release.ps1 -Output artifacts/release-build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./build/package-release.ps1 -Output artifacts/release-build -Online
       - name: Upload release files
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
